@@ -1,0 +1,27 @@
+# Activated on Elastic Beanstalk via SPRING_PROFILES_ACTIVE=prod.
+spring:
+  config:
+    import: "optional:aws-secretsmanager:/omnisync/catalog-service"
+  data:
+    mongodb:
+      uri: ${MONGODB_ATLAS_URI}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+  cloud:
+    aws:
+      region:
+        static: ${AWS_REGION:us-east-1}
+
+omnisync:
+  identity-service:
+    base-url: ${IDENTITY_SERVICE_BASE_URL}
+    internal-api-key: ${INTERNAL_API_KEY}
+
+management:
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
