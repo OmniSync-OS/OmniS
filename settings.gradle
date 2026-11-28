@@ -1,0 +1,4 @@
+rootProject.name = 'omnisync-os'
+
+include 'apps:identity-service'
+include 'apps:catalog-service'

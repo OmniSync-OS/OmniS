@@ -1,0 +1,10 @@
+{
+  "name": "omnisync-os",
+  "version": "0.1.0",
+  "private": true,
+  "description": "OmniSync OS - plataforma SaaS multi-tenant para cadenas de papelerias. Monorepo Nx que orquesta los microservicios Gradle/Spring Boot.",
+  "devDependencies": {
+    "@nx/gradle": "^24.1.0",
+    "nx": "^24.1.0"
+  }
+}
