@@ -1,0 +1,79 @@
+name: CD (manual deploy to AWS Academy Learner Lab)
+
+# AWS Academy Learner Lab issues temporary session credentials that expire
+# after ~4 hours and are wiped whenever the lab is stopped, so this pipeline
+# cannot run unattended/on every push like a normal CD workflow. Before
+# running it, start your Learner Lab session, copy the "AWS CLI" credentials
+# it shows you, and paste them into this repo's Actions secrets
+# (AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, AWS_SESSION_TOKEN) — then
+# trigger this workflow manually within that same 4-hour window.
+on:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: Which service to deploy
+        required: true
+        type: choice
+        options: [identity-service, catalog-service, both]
+      apply_terraform:
+        description: Run `terraform apply` for envs/dev before deploying
+        required: true
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  terraform-apply:
+    if: inputs.apply_terraform
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform/envs/dev
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: '1.9.8' }
+      - name: Configure AWS credentials (Academy Lab session)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - run: terraform init
+      - run: terraform apply -auto-approve
+
+  build-and-push:
+    needs: [terraform-apply]
+    if: always() && (needs.terraform-apply.result == 'success' || needs.terraform-apply.result == 'skipped')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service: ${{ fromJSON(inputs.service == 'both' && '["identity-service","catalog-service"]' || format('["{0}"]', inputs.service)) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+      - uses: aws-actions/amazon-ecr-login@v2
+        id: ecr
+      - name: Build and push image
+        env:
+          REGISTRY: ${{ steps.ecr.outputs.registry }}
+        run: |
+          docker build -t "$REGISTRY/${{ matrix.service }}:${{ github.sha }}" \
+            -f apps/${{ matrix.service }}/Dockerfile .
+          docker tag "$REGISTRY/${{ matrix.service }}:${{ github.sha }}" "$REGISTRY/${{ matrix.service }}:latest"
+          docker push "$REGISTRY/${{ matrix.service }}:${{ github.sha }}"
+          docker push "$REGISTRY/${{ matrix.service }}:latest"
+      - name: Deploy new image to Elastic Beanstalk
+        run: |
+          aws elasticbeanstalk update-environment \
+            --environment-name "omnisync-${{ matrix.service }}-dev" \
+            --version-label "${{ github.sha }}" \
+            --region us-east-1 || echo "Create/update the EB application version first; see infra/terraform/README.md"

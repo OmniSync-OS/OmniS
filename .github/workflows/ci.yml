@@ -1,0 +1,253 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Cancel superseded runs on the same branch/PR to save CI minutes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # Path filtering: only build/test the microservices whose files actually
+  # changed. Every microservice is independently deployable (Database-per-
+  # Service), so its CI should be independent too.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      identity: ${{ steps.filter.outputs.identity-service }}
+      catalog: ${{ steps.filter.outputs.catalog-service }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            identity-service:
+              - 'apps/identity-service/**'
+              - 'build.gradle'
+              - 'settings.gradle'
+              - 'gradle/**'
+              - 'gradlew'
+              - 'gradlew.bat'
+            catalog-service:
+              - 'apps/catalog-service/**'
+              - 'build.gradle'
+              - 'settings.gradle'
+              - 'gradle/**'
+              - 'gradlew'
+              - 'gradlew.bat'
+
+  # --- Identity ---------------------------------------------------------
+
+  build-test-identity:
+    needs: changes
+    if: needs.changes.outputs.identity == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: identity_db
+          POSTGRES_USER: identity
+          POSTGRES_PASSWORD: identity
+        ports: ['5435:5432']
+        options: >-
+          --health-cmd="pg_isready -U identity" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit & integration tests
+        run: ./gradlew :apps:identity-service:test --no-daemon
+      - name: Build boot jar
+        run: ./gradlew :apps:identity-service:bootJar --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: identity-service-test-report
+          path: apps/identity-service/build/reports/tests
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: identity-service-jar
+          path: apps/identity-service/build/libs/*.jar
+          retention-days: 7
+
+  k6-smoke-identity:
+    needs: build-test-identity
+    if: needs.changes.outputs.identity == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: identity_db
+          POSTGRES_USER: identity
+          POSTGRES_PASSWORD: identity
+        ports: ['5435:5432']
+        options: >-
+          --health-cmd="pg_isready -U identity" --health-interval=10s
+          --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: identity-service-jar, path: apps/identity-service/build/libs }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Boot the service for a health smoke test
+        # NOTE: issuer-uri is overridden to a public, always-reachable OIDC
+        # endpoint purely so Spring Security's eager JWK discovery call
+        # succeeds at startup — no real Keycloak realm is required for this
+        # health-check-only smoke test. Authenticated business-flow k6
+        # scenarios will be added once a disposable Keycloak test realm is
+        # automated (tracked as follow-up work).
+        run: |
+          nohup java -jar apps/identity-service/build/libs/*.jar \
+            --server.port=8083 \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            > identity-service.log 2>&1 &
+          npx wait-on -t 60000 http://localhost:8083/actuator/health
+      - uses: grafana/setup-k6-action@v1
+      - name: Run k6 smoke test
+        run: k6 run k6/identity-service-smoke.js
+        env:
+          BASE_URL: http://localhost:8083
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: identity-service-boot-log, path: identity-service.log }
+
+  # --- Catalog ------------------------------------------------------------
+
+  build-test-catalog:
+    needs: changes
+    if: needs.changes.outputs.catalog == 'true'
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0.4
+        env:
+          MONGO_INITDB_ROOT_USERNAME: root
+          MONGO_INITDB_ROOT_PASSWORD: password
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit & integration tests
+        run: ./gradlew :apps:catalog-service:test --no-daemon
+      - name: Build boot jar
+        run: ./gradlew :apps:catalog-service:bootJar --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-service-test-report
+          path: apps/catalog-service/build/reports/tests
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalog-service-jar
+          path: apps/catalog-service/build/libs/*.jar
+          retention-days: 7
+
+  k6-smoke-catalog:
+    needs: build-test-catalog
+    if: needs.changes.outputs.catalog == 'true'
+    runs-on: ubuntu-latest
+    services:
+      mongodb:
+        image: mongo:7.0.4
+        env:
+          MONGO_INITDB_ROOT_USERNAME: root
+          MONGO_INITDB_ROOT_PASSWORD: password
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: catalog-service-jar, path: apps/catalog-service/build/libs }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - name: Boot the service for a health smoke test
+        run: |
+          nohup java -jar apps/catalog-service/build/libs/*.jar \
+            --server.port=8084 \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            --omnisync.identity-service.base-url=http://localhost:8083 \
+            > catalog-service.log 2>&1 &
+          npx wait-on -t 60000 http://localhost:8084/actuator/health
+      - uses: grafana/setup-k6-action@v1
+      - name: Run k6 smoke test
+        run: k6 run k6/catalog-service-smoke.js
+        env:
+          BASE_URL: http://localhost:8084
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: catalog-service-boot-log, path: catalog-service.log }
+
+  # --- Functional/E2E (Playwright) ----------------------------------------
+  # Hits the REST APIs of both services directly (no web console exists
+  # yet) to verify the public contract: health endpoints are up and
+  # protected endpoints correctly reject unauthenticated requests.
+  playwright-e2e:
+    needs: [changes, k6-smoke-identity, k6-smoke-catalog]
+    if: |
+      always() &&
+      (needs.k6-smoke-identity.result == 'success' || needs.k6-smoke-identity.result == 'skipped') &&
+      (needs.k6-smoke-catalog.result == 'success' || needs.k6-smoke-catalog.result == 'skipped') &&
+      (needs.changes.outputs.identity == 'true' || needs.changes.outputs.catalog == 'true')
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: identity_db
+          POSTGRES_USER: identity
+          POSTGRES_PASSWORD: identity
+        ports: ['5435:5432']
+      mongodb:
+        image: mongo:7.0.4
+        env:
+          MONGO_INITDB_ROOT_USERNAME: root
+          MONGO_INITDB_ROOT_PASSWORD: password
+        ports: ['27017:27017']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build both services
+        run: |
+          ./gradlew :apps:identity-service:bootJar :apps:catalog-service:bootJar --no-daemon
+      - name: Boot both services
+        run: |
+          nohup java -jar apps/identity-service/build/libs/*.jar --server.port=8083 \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            > identity-service.log 2>&1 &
+          nohup java -jar apps/catalog-service/build/libs/*.jar --server.port=8084 \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            --omnisync.identity-service.base-url=http://localhost:8083 \
+            > catalog-service.log 2>&1 &
+          npx wait-on -t 60000 http://localhost:8083/actuator/health http://localhost:8084/actuator/health
+      - name: Install Playwright
+        working-directory: e2e/playwright
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Run Playwright API tests
+        working-directory: e2e/playwright
+        env:
+          IDENTITY_BASE_URL: http://localhost:8083
+          CATALOG_BASE_URL: http://localhost:8084
+        run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: playwright-report
+          path: e2e/playwright/playwright-report
+          retention-days: 7

@@ -1,0 +1,12 @@
+{
+  "name": "omnisync-e2e-playwright",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Functional/E2E API tests for OmniSync OS microservices (Identity + Catalog).",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.1"
+  }
+}
