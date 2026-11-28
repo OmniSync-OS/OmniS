@@ -1,0 +1,64 @@
+# === OmniSync OS monorepo root .gitignore ===
+
+# --- Nx ---
+.nx/cache
+.nx/workspace-data
+node_modules/
+
+# --- Gradle (apps/identity-service, apps/catalog-service) ---
+.gradle/
+**/build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# --- Maven (legacy econmmerce services kept for reference) ---
+HELP.md
+target/
+.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# --- Terraform ---
+infra/terraform/**/.terraform/
+infra/terraform/**/*.tfstate
+infra/terraform/**/*.tfstate.*
+infra/terraform/**/*.tfvars
+!infra/terraform/**/*.tfvars.example
+infra/terraform/**/.terraform.lock.hcl
+infra/terraform/**/crash.log
+
+# --- k6 / Playwright ---
+e2e/playwright/test-results/
+e2e/playwright/playwright-report/
+k6/results/
+
+# --- IDEs ---
+.idea/
+*.iws
+*.iml
+*.ipr
+.vscode/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache
+.apt_generated
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+
+# --- Stray local virtualenvs (unrelated to this Java/Node project) ---
+.venv/
+venv/
+
+# --- OS ---
+.DS_Store
+Thumbs.db
+
+# --- Logs ---
+*.log
