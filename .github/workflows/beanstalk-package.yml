@@ -1,0 +1,26 @@
+name: Elastic Beanstalk package
+
+on:
+  push:
+    branches: [main, QA]
+    paths:
+      - 'infra/beanstalk/**'
+      - '.github/workflows/beanstalk-package.yml'
+  pull_request:
+    branches: [main, QA]
+    paths:
+      - 'infra/beanstalk/**'
+      - '.github/workflows/beanstalk-package.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test infra/beanstalk/create-dockerrun.test.mjs
