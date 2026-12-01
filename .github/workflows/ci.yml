@@ -33,6 +33,7 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
               - 'gradlew.bat'
+              - '.dockerignore'
               - '.github/workflows/ci.yml'
               - 'k6/**'
               - 'e2e/playwright/**'
@@ -43,6 +44,7 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
               - 'gradlew.bat'
+              - '.dockerignore'
               - '.github/workflows/ci.yml'
               - 'k6/**'
               - 'e2e/playwright/**'
@@ -75,6 +77,24 @@ jobs:
         run: ./gradlew :apps:identity-service:test --no-daemon
       - name: Build boot jar
         run: ./gradlew :apps:identity-service:bootJar --no-daemon
+      - name: Build and smoke-test Docker image
+        run: |
+          docker build --quiet -f apps/identity-service/Dockerfile -t omnisync-identity:ci .
+          docker run -d --name omnisync-identity-ci --network host omnisync-identity:ci
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8083/actuator/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs omnisync-identity-ci
+          exit 1
+      - name: Remove Docker test container
+        if: always()
+        run: |
+          if [ -n "$(docker ps -aq --filter name='^/omnisync-identity-ci$')" ]; then
+            docker rm -f omnisync-identity-ci
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -152,6 +172,24 @@ jobs:
         run: ./gradlew :apps:catalog-service:test --no-daemon
       - name: Build boot jar
         run: ./gradlew :apps:catalog-service:bootJar --no-daemon
+      - name: Build and smoke-test Docker image
+        run: |
+          docker build --quiet -f apps/catalog-service/Dockerfile -t omnisync-catalog:ci .
+          docker run -d --name omnisync-catalog-ci --network host omnisync-catalog:ci
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8084/actuator/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs omnisync-catalog-ci
+          exit 1
+      - name: Remove Docker test container
+        if: always()
+        run: |
+          if [ -n "$(docker ps -aq --filter name='^/omnisync-catalog-ci$')" ]; then
+            docker rm -f omnisync-catalog-ci
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
