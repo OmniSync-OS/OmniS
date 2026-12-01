@@ -34,6 +34,8 @@ dependencies {
     implementation 'org.springframework.boot:spring-boot-starter-oauth2-resource-server'
     implementation 'org.springframework.boot:spring-boot-starter-actuator'
     implementation 'org.springframework.boot:spring-boot-starter-aop'
+    implementation 'org.flywaydb:flyway-core'
+    runtimeOnly 'org.flywaydb:flyway-database-postgresql'
 
     implementation "org.keycloak:keycloak-admin-client:${keycloakAdminClientVersion}"
     implementation "io.github.resilience4j:resilience4j-spring-boot3:${resilience4jVersion}"
@@ -61,4 +63,6 @@ dependencies {
 
 tasks.named('test') {
     useJUnitPlatform()
+    inputs.property('identityDbIntegrationTest',
+            providers.environmentVariable('IDENTITY_DB_INTEGRATION_TEST').orElse('false'))
 }
