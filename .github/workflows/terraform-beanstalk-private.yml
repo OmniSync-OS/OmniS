@@ -6,12 +6,14 @@ on:
     paths:
       - 'infra/terraform/modules/beanstalk_private/**'
       - 'infra/terraform/modules/private_api/**'
+      - 'infra/beanstalk/**'
       - '.github/workflows/terraform-beanstalk-private.yml'
   pull_request:
     branches: [main, QA]
     paths:
       - 'infra/terraform/modules/beanstalk_private/**'
       - 'infra/terraform/modules/private_api/**'
+      - 'infra/beanstalk/**'
       - '.github/workflows/terraform-beanstalk-private.yml'
 
 permissions:

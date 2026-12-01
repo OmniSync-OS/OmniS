@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,6 +26,17 @@ test('creates a digest-pinned Dockerrun file with the service port', t => {
             Image: { Name: image(service), Update: 'true' },
             Ports: [{ ContainerPort: port }],
         });
+        for (const file of [
+            '.platform/nginx/conf.d/omnisync-https.conf',
+            '.platform/scripts/backend-tls.sh',
+            '.platform/hooks/prebuild/10-backend-tls.sh',
+            '.platform/confighooks/prebuild/10-backend-tls.sh',
+        ]) {
+            assert.ok(existsSync(join(destination, file)), `Missing ${file}`);
+            if (file.endsWith('.sh')) {
+                assert.doesNotMatch(readFileSync(join(destination, file), 'utf8'), /\r/);
+            }
+        }
     }
 });
 
@@ -42,6 +53,33 @@ test('rejects mutable tags, invalid digests and another service repository', t =
         const result = run('identity-service', invalid, directory);
         assert.notEqual(result.status, 0);
         assert.match(result.stderr, /private ECR URI/);
+    }
+});
+
+test('JDK creates a bundle with Dockerrun and platform hooks at the root', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'omnisync-dockerrun-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+    const source = join(directory, 'source');
+    const bundle = join(directory, 'bundle.zip');
+    mkdirSync(source);
+    const result = run('identity-service', image('identity-service'), source);
+    assert.equal(result.status, 0, result.stderr);
+
+    const create = spawnSync('jar', ['--create', '--no-manifest', '--file', bundle, '-C', source, '.'], { encoding: 'utf8' });
+    assert.ifError(create.error);
+    assert.equal(create.status, 0, create.stderr);
+    const list = spawnSync('jar', ['--list', '--file', bundle], { encoding: 'utf8' });
+    assert.ifError(list.error);
+    assert.equal(list.status, 0, list.stderr);
+    const entries = list.stdout.split(/\r?\n/);
+    for (const entry of [
+        'Dockerrun.aws.json',
+        '.platform/nginx/conf.d/omnisync-https.conf',
+        '.platform/scripts/backend-tls.sh',
+        '.platform/hooks/prebuild/10-backend-tls.sh',
+        '.platform/confighooks/prebuild/10-backend-tls.sh',
+    ]) {
+        assert.ok(entries.includes(entry), `Missing ZIP entry: ${entry}`);
     }
 });
 

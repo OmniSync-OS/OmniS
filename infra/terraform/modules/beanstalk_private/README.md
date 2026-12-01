@@ -3,12 +3,13 @@
 Este módulo describe **un** entorno Docker para Identity o Catalog: instancias
 sin IP pública en subredes privadas y ALB interno con listener HTTPS en 443.
 El puerto 80 del balanceador queda deshabilitado. Solo los grupos de seguridad
-indicados pueden acceder al listener; las instancias aceptan tráfico HTTP
-del ALB en el puerto 80 del proxy de Elastic Beanstalk.
-
-La conexión **entre el ALB y la instancia es HTTP, no TLS de extremo a
-extremo**. Esto requiere una decisión de seguridad y validación antes de su
-uso; no presentar el módulo como listo para producción. La salida de las
+indicados pueden acceder al listener; las instancias aceptan tráfico HTTPS
+del ALB en el puerto 443 del proxy de Elastic Beanstalk.
+El bundle generado en `infra/beanstalk` configura nginx y genera un
+certificado autofirmado en cada instancia. El ALB no valida el certificado
+del destino; nginx reenvía por HTTP únicamente al proxy local por loopback.
+Esta configuración debe probarse en AWS antes de considerarla lista.
+La salida de las
 instancias permite todo tráfico IPv4 en el grupo de seguridad; las rutas,
 endpoints y políticas de red deben restringirse y verificarse por separado.
 
@@ -17,6 +18,7 @@ plataforma Docker disponible, roles/perfil de instancia compatibles y un
 certificado ACM. El módulo no crea estos elementos ni publica imágenes. El
 archivo generado por `infra/beanstalk` es solo parte del bundle: deben
 verificarse su formato, permisos y recuperación de la imagen en AWS.
+El módulo requiere una plataforma Docker de Amazon Linux 2023.
 Cada actualización necesita un `version_label` nuevo y un objeto S3 inmutable.
 Terraform reemplaza la versión de aplicación anterior; conservar los bundles
 en S3 y definir un procedimiento de rollback antes de desplegar.

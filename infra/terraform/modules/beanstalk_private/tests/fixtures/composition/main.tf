@@ -16,7 +16,7 @@ module "identity" {
   private_subnet_ids               = ["subnet-a", "subnet-b"]
   allowed_listener_security_groups = { api = module.api.vpc_link_security_group_id }
   listener_certificate_arn         = "arn:aws:acm:us-east-1:123456789012:certificate/test"
-  solution_stack_name              = "example Docker stack"
+  solution_stack_name              = "64bit Amazon Linux 2023 v0.0.0 running Docker"
   instance_profile_name            = "example-instance-profile"
   secret_arn                       = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-identity-example"
   service_role_name                = "example-service-role"
@@ -37,7 +37,7 @@ module "catalog" {
   private_subnet_ids               = ["subnet-a", "subnet-b"]
   allowed_listener_security_groups = { api = module.api.vpc_link_security_group_id }
   listener_certificate_arn         = "arn:aws:acm:us-east-1:123456789012:certificate/test"
-  solution_stack_name              = "example Docker stack"
+  solution_stack_name              = "64bit Amazon Linux 2023 v0.0.0 running Docker"
   instance_profile_name            = "example-instance-profile"
   secret_arn                       = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-catalog-example"
   service_role_name                = "example-service-role"

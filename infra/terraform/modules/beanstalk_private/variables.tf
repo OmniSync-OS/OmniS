@@ -42,8 +42,12 @@ variable "listener_certificate_arn" {
 }
 
 variable "solution_stack_name" {
-  description = "An available Elastic Beanstalk Docker solution stack."
+  description = "An available Elastic Beanstalk Docker solution stack based on Amazon Linux 2023."
   type        = string
+  validation {
+    condition     = strcontains(var.solution_stack_name, "Amazon Linux 2023") && strcontains(var.solution_stack_name, "Docker")
+    error_message = "Use an Amazon Linux 2023 Docker solution stack."
+  }
 }
 
 variable "instance_profile_name" {

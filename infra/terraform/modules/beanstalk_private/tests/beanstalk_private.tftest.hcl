@@ -13,7 +13,7 @@ variables {
   private_subnet_ids               = ["subnet-a", "subnet-b"]
   allowed_listener_security_groups = { api = "sg-api" }
   listener_certificate_arn         = "arn:aws:acm:us-east-1:123456789012:certificate/test"
-  solution_stack_name              = "example Docker stack"
+  solution_stack_name              = "64bit Amazon Linux 2023 v0.0.0 running Docker"
   instance_profile_name            = "example-instance-profile"
   secret_arn                       = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-identity-example"
   service_role_name                = "example-service-role"
@@ -44,6 +44,8 @@ run "private_https_environment" {
         { namespace = "aws:elbv2:listener:443", name = "SSLCertificateArns", value = var.listener_certificate_arn },
         { namespace = "aws:elbv2:loadbalancer", name = "SecurityGroups", value = aws_security_group.load_balancer.id },
         { namespace = "aws:autoscaling:launchconfiguration", name = "SecurityGroups", value = aws_security_group.instance.id },
+        { namespace = "aws:elasticbeanstalk:environment:process:default", name = "Protocol", value = "HTTPS" },
+        { namespace = "aws:elasticbeanstalk:environment:process:default", name = "Port", value = "443" },
         { namespace = "aws:elasticbeanstalk:environment:process:default", name = "HealthCheckPath", value = "/actuator/health" },
         { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_PROFILES_ACTIVE", value = "prod" },
         { namespace = "aws:elasticbeanstalk:application:environment", name = "IDENTITY_SECRET_ARN", value = var.secret_arn },
@@ -64,11 +66,11 @@ run "private_https_environment" {
       aws_vpc_security_group_ingress_rule.listener["api"].to_port == 443 &&
       aws_vpc_security_group_ingress_rule.listener["api"].ip_protocol == "tcp" &&
       aws_vpc_security_group_egress_rule.load_balancer_to_instance.referenced_security_group_id == aws_security_group.instance.id &&
-      aws_vpc_security_group_egress_rule.load_balancer_to_instance.from_port == 80 &&
-      aws_vpc_security_group_egress_rule.load_balancer_to_instance.to_port == 80 &&
+      aws_vpc_security_group_egress_rule.load_balancer_to_instance.from_port == 443 &&
+      aws_vpc_security_group_egress_rule.load_balancer_to_instance.to_port == 443 &&
       aws_vpc_security_group_ingress_rule.instance_from_load_balancer.referenced_security_group_id == aws_security_group.load_balancer.id &&
-      aws_vpc_security_group_ingress_rule.instance_from_load_balancer.from_port == 80 &&
-      aws_vpc_security_group_ingress_rule.instance_from_load_balancer.to_port == 80 &&
+      aws_vpc_security_group_ingress_rule.instance_from_load_balancer.from_port == 443 &&
+      aws_vpc_security_group_ingress_rule.instance_from_load_balancer.to_port == 443 &&
       aws_elastic_beanstalk_environment.service.version_label == var.version_label &&
       aws_elastic_beanstalk_application_version.service.bucket == var.bundle_bucket &&
       aws_elastic_beanstalk_application_version.service.key == var.bundle_key

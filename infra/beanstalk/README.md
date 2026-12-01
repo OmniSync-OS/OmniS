@@ -3,7 +3,9 @@
 `create-dockerrun.mjs` genera el archivo `Dockerrun.aws.json` versión 1 para
 un servicio, con su puerto correcto y una imagen privada de ECR fijada por
 digest SHA-256. El directorio de salida debe existir y no debe contener ya el
-archivo; el generador no lo sobrescribe ni añade secretos.
+ningún archivo; el generador no sobrescribe contenido ni añade secretos.
+Incluye además la configuración y los hooks necesarios para HTTPS entre el
+balanceador y el proxy nginx de la instancia.
 
 Ejemplo en PowerShell, después de publicar una imagen y obtener su digest:
 
@@ -18,7 +20,21 @@ los marcadores del ejemplo no son valores válidos. Para Catalog usar
 repositorio. El formato del repositorio corresponde al módulo
 `infra/terraform/modules/ecr_repositories`.
 
-El archivo generado es solo un componente del despliegue. Antes de usarlo
+Para crear un ZIP con el contenido completo en la raíz, incluido `.platform`,
+use el JDK 21:
+
+```powershell
+& "$env:JAVA_HOME\bin\jar.exe" --create --no-manifest --file .\identity-bundle.zip -C .\bundle-identity .
+```
+
+Los hooks generan un certificado autofirmado y una clave privada en cada
+instancia, sin incluirlos en el paquete. El ALB cifra el tráfico hacia nginx
+por HTTPS, pero **no valida el certificado del destino**; el acceso está
+limitado mediante grupos de seguridad. Nginx reenvía al proxy local en HTTP
+por loopback. Esto debe verificarse en el entorno real de AWS antes de usarlo.
+Requiere la plataforma Docker de Amazon Linux 2023.
+
+El paquete generado es solo un componente del despliegue. Antes de usarlo
 hay que implementar y verificar el entorno privado de Elastic Beanstalk,
 el perfil de instancia con acceso de lectura a ECR, la conectividad a ECR/S3,
 la configuración y los secretos, y los health checks. Además hay que verificar
@@ -29,4 +45,8 @@ Pruebas locales:
 
 ```powershell
 node --test .\infra\beanstalk\create-dockerrun.test.mjs
+node --test .\infra\beanstalk\backend-tls.test.mjs
 ```
+
+La segunda prueba necesita Docker y usa las imágenes `eclipse-temurin:21-jdk`
+y `nginx:alpine`; crea y elimina sus propios contenedores y volumen.
