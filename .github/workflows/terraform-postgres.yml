@@ -1,0 +1,38 @@
+name: Terraform PostgreSQL
+
+on:
+  push:
+    branches: [main, QA]
+    paths:
+      - 'infra/terraform/modules/postgres_private/**'
+      - 'infra/terraform/modules/network/**'
+      - '.github/workflows/terraform-postgres.yml'
+  pull_request:
+    branches: [main, QA]
+    paths:
+      - 'infra/terraform/modules/postgres_private/**'
+      - 'infra/terraform/modules/network/**'
+      - '.github/workflows/terraform-postgres.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-postgres:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra/terraform/modules/postgres_private
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+      - name: Check formatting
+        run: terraform fmt -check -recursive
+      - name: Initialize without a backend
+        run: terraform init -backend=false -input=false -lockfile=readonly
+      - name: Validate module
+        run: terraform validate -no-color
+      - name: Test with a mocked AWS provider
+        run: terraform test -no-color
