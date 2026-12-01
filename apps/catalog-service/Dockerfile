@@ -5,8 +5,9 @@ WORKDIR /workspace
 COPY gradlew gradlew.bat build.gradle settings.gradle ./
 COPY gradle ./gradle
 COPY apps/catalog-service/build.gradle apps/catalog-service/build.gradle
+COPY apps/identity-service/build.gradle apps/identity-service/build.gradle
 
-RUN ./gradlew :apps:catalog-service:dependencies --no-daemon > /dev/null 2>&1 || true
+RUN ./gradlew :apps:catalog-service:dependencies --no-daemon
 
 COPY apps/catalog-service apps/catalog-service
 RUN ./gradlew :apps:catalog-service:bootJar --no-daemon -x test
