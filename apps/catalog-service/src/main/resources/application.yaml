@@ -1,6 +1,10 @@
 spring:
   application:
     name: catalog-service
+  cloud:
+    aws:
+      secretsmanager:
+        enabled: false
   threads:
     virtual:
       enabled: true
