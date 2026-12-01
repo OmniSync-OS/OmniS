@@ -18,6 +18,7 @@ module "identity" {
   listener_certificate_arn         = "arn:aws:acm:us-east-1:123456789012:certificate/test"
   solution_stack_name              = "example Docker stack"
   instance_profile_name            = "example-instance-profile"
+  secret_arn                       = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-identity-example"
   service_role_name                = "example-service-role"
   instance_type                    = "t3.small"
   min_instances                    = 1
@@ -38,6 +39,7 @@ module "catalog" {
   listener_certificate_arn         = "arn:aws:acm:us-east-1:123456789012:certificate/test"
   solution_stack_name              = "example Docker stack"
   instance_profile_name            = "example-instance-profile"
+  secret_arn                       = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-catalog-example"
   service_role_name                = "example-service-role"
   instance_type                    = "t3.small"
   min_instances                    = 1

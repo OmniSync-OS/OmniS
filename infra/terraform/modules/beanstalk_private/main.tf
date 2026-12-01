@@ -85,6 +85,7 @@ locals {
     { namespace = "aws:elbv2:listener:443", name = "SSLCertificateArns", value = var.listener_certificate_arn },
     { namespace = "aws:elasticbeanstalk:environment:process:default", name = "HealthCheckPath", value = "/actuator/health" },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_PROFILES_ACTIVE", value = "prod" },
+    { namespace = "aws:elasticbeanstalk:application:environment", name = var.service_name == "identity-service" ? "IDENTITY_SECRET_ARN" : "CATALOG_SECRET_ARN", value = var.secret_arn },
   ]
 }
 

@@ -28,6 +28,9 @@ Catalog necesita además una ruta segura hacia Identity para `/internal/**`;
 esta comunicación, Keycloak, Secrets Manager, PostgreSQL, MongoDB Atlas,
 DNS y salida a Internet o endpoints privados aún no están integrados.
 No pasar valores secretos en variables Terraform o ajustes del entorno.
+`secret_arn` es solamente el identificador de un secreto ya existente, no su
+contenido; el perfil de instancia debe poder leer ese secreto y descifrarlo.
+Use secretos distintos para cada servicio y para cada entorno.
 
 El mínimo y máximo de instancias deben elegirse explícitamente. Dos entornos
 implican dos ALB, instancias y otros cargos continuos; con el presupuesto de

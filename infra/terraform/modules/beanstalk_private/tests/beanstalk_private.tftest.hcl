@@ -15,6 +15,7 @@ variables {
   listener_certificate_arn         = "arn:aws:acm:us-east-1:123456789012:certificate/test"
   solution_stack_name              = "example Docker stack"
   instance_profile_name            = "example-instance-profile"
+  secret_arn                       = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-identity-example"
   service_role_name                = "example-service-role"
   instance_type                    = "t3.small"
   min_instances                    = 1
@@ -45,6 +46,7 @@ run "private_https_environment" {
         { namespace = "aws:autoscaling:launchconfiguration", name = "SecurityGroups", value = aws_security_group.instance.id },
         { namespace = "aws:elasticbeanstalk:environment:process:default", name = "HealthCheckPath", value = "/actuator/health" },
         { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_PROFILES_ACTIVE", value = "prod" },
+        { namespace = "aws:elasticbeanstalk:application:environment", name = "IDENTITY_SECRET_ARN", value = var.secret_arn },
       ] :
       anytrue([
         for configured in aws_elastic_beanstalk_environment.service.setting :
@@ -72,6 +74,24 @@ run "private_https_environment" {
       aws_elastic_beanstalk_application_version.service.key == var.bundle_key
     )
     error_message = "Only approved security groups should reach the listener, and the environment must use the specified application version."
+  }
+}
+
+run "catalog_receives_its_own_secret_arn" {
+  command = plan
+
+  variables {
+    service_name = "catalog-service"
+    secret_arn   = "arn:aws:secretsmanager:us-east-1:123456789012:secret:omnisync-qa-catalog-example"
+  }
+
+  assert {
+    condition = anytrue([
+      for setting in aws_elastic_beanstalk_environment.service.setting :
+      setting.namespace == "aws:elasticbeanstalk:application:environment" &&
+      setting.name == "CATALOG_SECRET_ARN" && setting.value == var.secret_arn
+    ])
+    error_message = "Catalog must receive the ARN for its own environment-specific secret."
   }
 }
 

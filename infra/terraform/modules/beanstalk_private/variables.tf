@@ -51,6 +51,15 @@ variable "instance_profile_name" {
   type        = string
 }
 
+variable "secret_arn" {
+  description = "ARN of the existing Secrets Manager secret for this service and environment, not its value."
+  type        = string
+  validation {
+    condition     = can(regex("^arn:aws[a-z-]*:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:.+$", var.secret_arn))
+    error_message = "Provide a Secrets Manager secret ARN, not a secret value."
+  }
+}
+
 variable "service_role_name" {
   description = "Existing Elastic Beanstalk service role."
   type        = string
