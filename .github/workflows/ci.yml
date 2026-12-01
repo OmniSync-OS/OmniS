@@ -80,7 +80,7 @@ jobs:
           retention-days: 7
 
   k6-smoke-identity:
-    needs: build-test-identity
+    needs: [changes, build-test-identity]
     if: needs.changes.outputs.identity == 'true'
     runs-on: ubuntu-latest
     services:
@@ -157,7 +157,7 @@ jobs:
           retention-days: 7
 
   k6-smoke-catalog:
-    needs: build-test-catalog
+    needs: [changes, build-test-catalog]
     if: needs.changes.outputs.catalog == 'true'
     runs-on: ubuntu-latest
     services:
