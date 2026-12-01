@@ -4,9 +4,7 @@ const IDENTITY_BASE_URL = process.env.IDENTITY_BASE_URL || 'http://localhost:808
 const CATALOG_BASE_URL = process.env.CATALOG_BASE_URL || 'http://localhost:8084';
 
 // Both services are OAuth2 resource servers; every business endpoint must
-// reject requests without a bearer token. Full authenticated flows (tenant
-// provisioning, catalog CRUD) require a disposable Keycloak test realm,
-// tracked as follow-up work once realm-import automation exists in CI.
+// reject requests without a bearer token.
 test.describe('Unauthenticated access is rejected', () => {
     test('identity-service rejects GET /api/v1/tenants without a token', async ({ request }) => {
         const response = await request.get(`${IDENTITY_BASE_URL}/api/v1/tenants`);

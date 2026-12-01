@@ -199,9 +199,7 @@ jobs:
         with: { name: catalog-service-boot-log, path: catalog-service.log }
 
   # --- Functional/E2E (Playwright) ----------------------------------------
-  # Hits the REST APIs of both services directly (no web console exists
-  # yet) to verify the public contract: health endpoints are up and
-  # protected endpoints correctly reject unauthenticated requests.
+  # Exercises both APIs with a disposable Keycloak realm and real databases.
   playwright-e2e:
     needs: [changes, k6-smoke-identity, k6-smoke-catalog]
     if: |
@@ -229,16 +227,42 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Start disposable Keycloak
+        run: |
+          admin_password="$(openssl rand -hex 24)"
+          identity_secret="$(openssl rand -hex 24)"
+          platform_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$identity_secret"
+          echo "::add-mask::$platform_password"
+          {
+            echo "KEYCLOAK_TEST_URL=http://localhost:18080"
+            echo "KEYCLOAK_TEST_ADMIN_USER=e2e-admin"
+            echo "KEYCLOAK_TEST_ADMIN_PASSWORD=$admin_password"
+            echo "KEYCLOAK_TEST_IDENTITY_SECRET=$identity_secret"
+            echo "KEYCLOAK_TEST_PLATFORM_PASSWORD=$platform_password"
+            echo "KEYCLOAK_E2E_ENABLED=true"
+          } >> "$GITHUB_ENV"
+          docker run -d --name omnisync-e2e-keycloak \
+            -p 127.0.0.1:18080:8080 \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=e2e-admin \
+            -e KC_BOOTSTRAP_ADMIN_PASSWORD="$admin_password" \
+            quay.io/keycloak/keycloak:26.0.7 start-dev
+          npx wait-on -t 180000 http://localhost:18080/realms/master/.well-known/openid-configuration
+      - name: Configure disposable Keycloak realm
+        run: node e2e/playwright/setup-keycloak.mjs
       - name: Build both services
         run: |
           ./gradlew :apps:identity-service:bootJar :apps:catalog-service:bootJar --no-daemon
       - name: Boot both services
         run: |
+          OMNISYNC_KEYCLOAK_SERVER_URL="$KEYCLOAK_TEST_URL" \
+          OMNISYNC_KEYCLOAK_ADMIN_CLIENT_SECRET="$KEYCLOAK_TEST_IDENTITY_SECRET" \
           nohup java -jar apps/identity-service/build/libs/*.jar --server.port=8083 \
-            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri="$KEYCLOAK_TEST_URL/realms/omnisync" \
             > identity-service.log 2>&1 &
           nohup java -jar apps/catalog-service/build/libs/*.jar --server.port=8084 \
-            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri="$KEYCLOAK_TEST_URL/realms/omnisync" \
             --omnisync.identity-service.base-url=http://localhost:8083 \
             > catalog-service.log 2>&1 &
           npx wait-on -t 60000 http://localhost:8083/actuator/health http://localhost:8084/actuator/health
@@ -258,4 +282,12 @@ jobs:
         with:
           name: playwright-report
           path: e2e/playwright/playwright-report
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-service-logs
+          path: |
+            identity-service.log
+            catalog-service.log
           retention-days: 7

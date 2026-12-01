@@ -25,5 +25,13 @@ after both services pass their unit/integration tests and k6 smoke tests.
 - Health endpoints respond `200 { "status": "UP" }`.
 - Business endpoints reject unauthenticated requests with `401`.
 
-Authenticated flows (tenant provisioning, multi-tenant catalog CRUD) will
-be added once a disposable Keycloak test realm is automated for CI.
+- With `KEYCLOAK_E2E_ENABLED=true`, CI creates a disposable Keycloak realm,
+  provisions two tenants and users through Identity, and checks Catalog
+  isolation, duplicate SKU handling, ambiguous memberships and suspension.
+- The test resets temporary passwords and assigns catalog roles through the
+  Keycloak admin API to simulate onboarding; it does not test the interactive
+  password-change flow or production realm configuration.
+
+The test realm and its credentials are for CI only. They are not a production
+Keycloak configuration. The authenticated test is skipped unless explicitly
+enabled and the disposable realm is configured with `setup-keycloak.mjs`.
