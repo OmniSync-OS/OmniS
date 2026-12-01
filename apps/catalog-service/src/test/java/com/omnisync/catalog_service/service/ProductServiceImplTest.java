@@ -5,6 +5,7 @@ import com.omnisync.catalog_service.client.TenantStatusResponse;
 import com.omnisync.catalog_service.dto.ProductRequestDTO;
 import com.omnisync.catalog_service.dto.ProductResponseDTO;
 import com.omnisync.catalog_service.exception.DuplicateSkuException;
+import com.omnisync.catalog_service.exception.IdentityUnavailableException;
 import com.omnisync.catalog_service.exception.ResourceNotFoundException;
 import com.omnisync.catalog_service.exception.TenantSuspendedException;
 import com.omnisync.catalog_service.mapper.ProductMapper;
@@ -101,29 +102,42 @@ class ProductServiceImplTest {
     }
 
     @Test
-    void createProduct_failsOpenWhenIdentityStatusUnknown() {
+    void createProduct_rejectsWhenIdentityStatusUnknown() {
         ProductRequestDTO request = new ProductRequestDTO("LAP-001", "Cuaderno A4", "100 hojas", BigDecimal.TEN);
-        Product mapped = Product.builder().sku(request.sku()).name(request.name()).build();
-        Product saved = Product.builder().id("p1").tenantId(TENANT_ID).sku(request.sku()).build();
-
         when(identityClient.checkTenantStatus(TENANT_ID)).thenReturn(Optional.empty());
-        when(repository.existsByTenantIdAndSku(TENANT_ID, request.sku())).thenReturn(false);
-        when(mapper.toProduct(request)).thenReturn(mapped);
-        when(repository.save(mapped)).thenReturn(saved);
-        when(mapper.toProductResponseDTO(saved)).thenReturn(
-                new ProductResponseDTO(saved.getId(), saved.getSku(), null, null, null));
-
-        ProductResponseDTO response = productService.createProduct(request);
-
-        assertThat(response.id()).isEqualTo("p1");
+        assertThatThrownBy(() -> productService.createProduct(request))
+                .isInstanceOf(IdentityUnavailableException.class);
+        verifyNoInteractions(repository);
     }
 
     @Test
     void getProductById_throwsWhenNotFoundForTenant() {
+        when(identityClient.checkTenantStatus(TENANT_ID))
+                .thenReturn(Optional.of(new TenantStatusResponse(TENANT_ID, "ACTIVE")));
         when(repository.findByIdAndTenantId("missing", TENANT_ID)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> productService.getProductById("missing"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void suspendedTenant_cannotReadUpdateOrDelete() {
+        when(identityClient.checkTenantStatus(TENANT_ID))
+                .thenReturn(Optional.of(new TenantStatusResponse(TENANT_ID, "SUSPENDED")));
+        ProductRequestDTO request = new ProductRequestDTO("LAP-001", "Cuaderno", null, BigDecimal.TEN);
+        assertThatThrownBy(productService::getAllProducts).isInstanceOf(TenantSuspendedException.class);
+        assertThatThrownBy(() -> productService.getProductById("p1")).isInstanceOf(TenantSuspendedException.class);
+        assertThatThrownBy(() -> productService.updateProduct("p1", request)).isInstanceOf(TenantSuspendedException.class);
+        assertThatThrownBy(() -> productService.deleteProduct("p1")).isInstanceOf(TenantSuspendedException.class);
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    void mismatchedTenantStatus_isNotTrusted() {
+        when(identityClient.checkTenantStatus(TENANT_ID))
+                .thenReturn(Optional.of(new TenantStatusResponse("another-tenant", "ACTIVE")));
+        assertThatThrownBy(productService::getAllProducts).isInstanceOf(IdentityUnavailableException.class);
+        verifyNoInteractions(repository);
     }
 
     @Test

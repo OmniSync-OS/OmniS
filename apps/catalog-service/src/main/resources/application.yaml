@@ -7,6 +7,7 @@ spring:
   data:
     mongodb:
       uri: mongodb://root:password@localhost:27017/catalog_db?authSource=admin
+      auto-index-creation: true
   security:
     oauth2:
       resourceserver:

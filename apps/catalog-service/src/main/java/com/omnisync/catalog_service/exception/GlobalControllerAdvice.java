@@ -55,6 +55,15 @@ public class GlobalControllerAdvice {
         return problemDetail;
     }
 
+    @ExceptionHandler(IdentityUnavailableException.class)
+    public ProblemDetail handleIdentityUnavailable(IdentityUnavailableException ex, WebRequest request) {
+        log.warn("No se pudo verificar el tenant - Path: {}", request.getDescription(false));
+        ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        problemDetail.setTitle("Servicio de identidad no disponible");
+        problemDetail.setProperty("Timestamp", Instant.now());
+        return problemDetail;
+    }
+
     @ExceptionHandler(MissingTenantException.class)
     public ProblemDetail handleMissingTenantException(MissingTenantException ex, WebRequest request) {
         log.warn("Petición sin tenant_id - Path: {}", request.getDescription(false));

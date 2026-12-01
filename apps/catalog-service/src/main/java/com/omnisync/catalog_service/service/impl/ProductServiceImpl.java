@@ -5,6 +5,7 @@ import com.omnisync.catalog_service.client.TenantStatusResponse;
 import com.omnisync.catalog_service.dto.ProductRequestDTO;
 import com.omnisync.catalog_service.dto.ProductResponseDTO;
 import com.omnisync.catalog_service.exception.DuplicateSkuException;
+import com.omnisync.catalog_service.exception.IdentityUnavailableException;
 import com.omnisync.catalog_service.exception.ResourceNotFoundException;
 import com.omnisync.catalog_service.exception.TenantSuspendedException;
 import com.omnisync.catalog_service.mapper.ProductMapper;
@@ -17,7 +18,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Optional;
 
 /**
  * Every operation is scoped to {@link TenantContext#getTenantId()} so one
@@ -36,7 +36,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     public ProductResponseDTO createProduct(ProductRequestDTO requestDTO) {
         String tenantId = TenantContext.getTenantId();
-        rejectIfTenantSuspended(tenantId);
+        requireActiveTenant(tenantId);
 
         if (repository.existsByTenantIdAndSku(tenantId, requestDTO.sku())) {
             throw new DuplicateSkuException(requestDTO.sku());
@@ -52,18 +52,22 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public List<ProductResponseDTO> getAllProducts() {
-        return repository.findAllByTenantId(TenantContext.getTenantId()).stream()
+        String tenantId = TenantContext.getTenantId();
+        requireActiveTenant(tenantId);
+        return repository.findAllByTenantId(tenantId).stream()
                 .map(mapper::toProductResponseDTO)
                 .toList();
     }
 
     @Override
     public ProductResponseDTO getProductById(String id) {
+        requireActiveTenant(TenantContext.getTenantId());
         return mapper.toProductResponseDTO(findProductOrThrow(id));
     }
 
     @Override
     public ProductResponseDTO updateProduct(String id, ProductRequestDTO requestDTO) {
+        requireActiveTenant(TenantContext.getTenantId());
         Product product = findProductOrThrow(id);
 
         if (!product.getSku().equals(requestDTO.sku())
@@ -80,6 +84,7 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     public void deleteProduct(String id) {
+        requireActiveTenant(TenantContext.getTenantId());
         findProductOrThrow(id);
         repository.deleteByIdAndTenantId(id, TenantContext.getTenantId());
         log.info("Producto con id {} eliminado", id);
@@ -90,12 +95,14 @@ public class ProductServiceImpl implements ProductService {
                 .orElseThrow(() -> new ResourceNotFoundException("Producto", "id", id));
     }
 
-    private void rejectIfTenantSuspended(String tenantId) {
-        Optional<TenantStatusResponse> status = identityClient.checkTenantStatus(tenantId);
-        if (status.isPresent() && !status.get().isActive()) {
+    private void requireActiveTenant(String tenantId) {
+        TenantStatusResponse status = identityClient.checkTenantStatus(tenantId)
+                .orElseThrow(IdentityUnavailableException::new);
+        if (!tenantId.equals(status.id()) || status.status() == null) {
+            throw new IdentityUnavailableException();
+        }
+        if (!status.isActive()) {
             throw new TenantSuspendedException(tenantId);
         }
-        // status.isEmpty() means Identity is unreachable/circuit open: fail-open,
-        // see IdentityClient for the documented availability trade-off.
     }
 }

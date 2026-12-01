@@ -10,13 +10,8 @@ import org.springframework.web.client.RestClient;
 import java.util.Optional;
 
 /**
- * Looks up a tenant's status in Identity before letting a tenant mutate its
- * catalog. Wrapped with a Resilience4j circuit breaker + retry (config in
- * application.yaml under {@code resilience4j.*}): Identity being briefly
- * unreachable must not take Catalog down with it. When the breaker is open
- * or the call fails, {@link #checkTenantStatus} degrades to
- * {@link Optional#empty()} ("unknown") instead of propagating the error, and
- * callers explicitly decide whether to fail-open or fail-closed.
+ * Looks up a tenant's status in Identity with a circuit breaker and retry.
+ * An unknown status must not authorize access to the catalog.
  */
 @Component
 @RequiredArgsConstructor
@@ -38,7 +33,7 @@ public class IdentityClient {
     @SuppressWarnings("unused")
     private Optional<TenantStatusResponse> tenantStatusUnknownFallback(String tenantId, Throwable throwable) {
         log.warn("No se pudo verificar el estado del tenant {} en Identity ({}). " +
-                        "Se continúa de forma best-effort (fail-open) hasta que el circuito se recupere.",
+                        "Se rechazará el acceso hasta que pueda verificarse el estado.",
                 tenantId, throwable.toString());
         return Optional.empty();
     }
