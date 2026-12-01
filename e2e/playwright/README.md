@@ -27,7 +27,8 @@ after both services pass their unit/integration tests and k6 smoke tests.
 
 - With `KEYCLOAK_E2E_ENABLED=true`, CI creates a disposable Keycloak realm,
   provisions two tenants and users through Identity, and checks Catalog
-  isolation, duplicate SKU handling, ambiguous memberships and suspension.
+  isolation, audience validation, duplicate SKU handling, ambiguous memberships
+  and suspension.
 - The test resets temporary passwords and assigns catalog roles through the
   Keycloak admin API to simulate onboarding; it does not test the interactive
   password-change flow or production realm configuration.

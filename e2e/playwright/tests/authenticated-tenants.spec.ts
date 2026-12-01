@@ -89,6 +89,21 @@ test.describe('Authenticated tenant isolation', () => {
         const headersB = { Authorization: `Bearer ${userB.accessToken}` };
         const product = { sku: `sku-${suffix}`, name: 'Notebook', description: 'Test', price: 2.5 };
 
+        const identityOnly = await token('omnisync', 'omnisync-identity-only', 'test-platform-admin', platformPassword!);
+        const identityOnlyHeaders = { Authorization: `Bearer ${identityOnly}` };
+        expect((await request.get(`${identityUrl}/api/v1/tenants`, { headers: identityOnlyHeaders })).status()).toBe(200);
+        expect((await request.get(`${catalogUrl}/api/v1/catalog/products`, { headers: identityOnlyHeaders })).status()).toBe(401);
+
+        const catalogOnly = await token('omnisync', 'omnisync-catalog-only', userA.username, userA.password);
+        const catalogOnlyHeaders = { Authorization: `Bearer ${catalogOnly}` };
+        expect((await request.get(`${catalogUrl}/api/v1/catalog/products`, { headers: catalogOnlyHeaders })).status()).toBe(200);
+        expect((await request.get(`${identityUrl}/api/v1/tenants`, { headers: catalogOnlyHeaders })).status()).toBe(401);
+
+        const wrongAudience = await token('omnisync', 'omnisync-wrong-audience', userA.username, userA.password);
+        const wrongHeaders = { Authorization: `Bearer ${wrongAudience}` };
+        expect((await request.get(`${identityUrl}/api/v1/tenants`, { headers: wrongHeaders })).status()).toBe(401);
+        expect((await request.get(`${catalogUrl}/api/v1/catalog/products`, { headers: wrongHeaders })).status()).toBe(401);
+
         async function createProduct(context: APIRequestContext, headers: Record<string, string>) {
             const response = await context.post(`${catalogUrl}/api/v1/catalog/products`, { headers, data: product });
             expect(response.status()).toBe(201);

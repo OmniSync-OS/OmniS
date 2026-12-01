@@ -48,3 +48,10 @@ Este contrato reemplaza el claim escalar `tenant_id` anterior: los tokens o
 clientes configurados para ese formato necesitan actualizarse. La
 configuración de Keycloak usada en `e2e/playwright` es solo para pruebas y no
 está lista para producción.
+
+Ambos servicios validan también la audiencia de los access tokens. En
+desarrollo Identity espera `omnisync-identity` y Catalog `omnisync-catalog`.
+El perfil `prod` requiere configurar `IDENTITY_JWT_AUDIENCE` y
+`CATALOG_JWT_AUDIENCE` respectivamente, además del issuer de Keycloak. Los
+clientes autorizados deben incluir las audiencias necesarias mediante mappers
+de Keycloak; un token dirigido únicamente a otro servicio se rechaza.

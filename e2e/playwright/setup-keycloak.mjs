@@ -29,6 +29,40 @@ const tokenResponse = await request('/realms/master/protocol/openid-connect/toke
 const { access_token: adminToken } = await tokenResponse.json();
 const headers = { Authorization: `Bearer ${adminToken}`, 'Content-Type': 'application/json' };
 
+function testClient(clientId, audiences) {
+    return {
+        clientId,
+        enabled: true,
+        protocol: 'openid-connect',
+        publicClient: true,
+        directAccessGrantsEnabled: true,
+        protocolMappers: [
+            {
+                name: 'tenant-groups',
+                protocol: 'openid-connect',
+                protocolMapper: 'oidc-group-membership-mapper',
+                config: {
+                    'full.path': 'true',
+                    'claim.name': 'groups',
+                    'access.token.claim': 'true',
+                    'id.token.claim': 'false',
+                    'userinfo.token.claim': 'false',
+                },
+            },
+            ...audiences.map(audience => ({
+                name: `audience-${audience}`,
+                protocol: 'openid-connect',
+                protocolMapper: 'oidc-audience-mapper',
+                config: {
+                    'included.custom.audience': audience,
+                    'access.token.claim': 'true',
+                    'id.token.claim': 'false',
+                },
+            })),
+        ],
+    };
+}
+
 await request('/admin/realms', {
     method: 'POST',
     headers,
@@ -47,25 +81,10 @@ await request('/admin/realms', {
                 directAccessGrantsEnabled: false,
                 secret: clientSecret,
             },
-            {
-                clientId: 'omnisync-e2e',
-                enabled: true,
-                protocol: 'openid-connect',
-                publicClient: true,
-                directAccessGrantsEnabled: true,
-                protocolMappers: [{
-                    name: 'tenant-groups',
-                    protocol: 'openid-connect',
-                    protocolMapper: 'oidc-group-membership-mapper',
-                    config: {
-                        'full.path': 'true',
-                        'claim.name': 'groups',
-                        'access.token.claim': 'true',
-                        'id.token.claim': 'false',
-                        'userinfo.token.claim': 'false',
-                    },
-                }],
-            },
+            testClient('omnisync-e2e', ['omnisync-identity', 'omnisync-catalog']),
+            testClient('omnisync-identity-only', ['omnisync-identity']),
+            testClient('omnisync-catalog-only', ['omnisync-catalog']),
+            testClient('omnisync-wrong-audience', []),
         ],
         users: [{
             username: 'test-platform-admin',
