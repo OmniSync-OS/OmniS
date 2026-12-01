@@ -66,7 +66,7 @@ public class GlobalControllerAdvice {
 
     @ExceptionHandler(MissingTenantException.class)
     public ProblemDetail handleMissingTenantException(MissingTenantException ex, WebRequest request) {
-        log.warn("Petición sin tenant_id - Path: {}", request.getDescription(false));
+        log.warn("Petición sin un tenant válido - Path: {}", request.getDescription(false));
 
         ProblemDetail problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, ex.getMessage());
         problemDetail.setTitle("Tenant no identificado");

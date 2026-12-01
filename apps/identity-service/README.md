@@ -33,3 +33,18 @@ se puede cambiar con `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME` y
 Sin la variable de habilitación, esta prueba se omite para que las pruebas
 unitarias no requieran PostgreSQL. La prueba no verifica todavía Keycloak ni
 los flujos autenticados entre servicios.
+
+## Identidad de tenant en el token
+
+Cada tenant se representa como un grupo raíz de Keycloak llamado
+`tenant-<UUID>`. El cliente de inicio de sesión debe incluir en los access
+tokens el claim `groups` mediante el mapper estándar **Group Membership**, con
+`Full group path` activado. Catalog acepta exactamente un grupo raíz de tenant;
+si falta, está mal formado o hay más de uno, rechaza la operación. Las
+membresías y los roles deben ser administrados por usuarios autorizados,
+nunca por el propio usuario desde su perfil.
+
+Este contrato reemplaza el claim escalar `tenant_id` anterior: los tokens o
+clientes configurados para ese formato necesitan actualizarse. La
+configuración de Keycloak usada en `e2e/playwright` es solo para pruebas y no
+está lista para producción.

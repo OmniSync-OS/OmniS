@@ -22,10 +22,8 @@ import java.util.UUID;
 /**
  * Thin wrapper around the Keycloak Admin REST API. OmniSync uses a single
  * shared realm ({@code omnisync.keycloak.realm}) and models each tenant as a
- * Keycloak Group whose {@code tenant_id} attribute is projected into issued
- * JWTs via a group attribute mapper configured on that realm. This keeps
- * tenant isolation at the group/claim level instead of provisioning one
- * realm per tenant, which does not scale operationally.
+ * Keycloak Group. A standard group-membership mapper includes group paths in
+ * issued JWTs; Catalog accepts exactly one root tenant group per user.
  *
  * <p>Calls are protected by a circuit breaker. Creation requests are not
  * retried automatically because their outcome may be unknown after a timeout.
