@@ -33,6 +33,9 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
               - 'gradlew.bat'
+              - '.github/workflows/ci.yml'
+              - 'k6/**'
+              - 'e2e/playwright/**'
             catalog-service:
               - 'apps/catalog-service/**'
               - 'build.gradle'
@@ -40,6 +43,9 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
               - 'gradlew.bat'
+              - '.github/workflows/ci.yml'
+              - 'k6/**'
+              - 'e2e/playwright/**'
 
   # --- Identity ---------------------------------------------------------
 
