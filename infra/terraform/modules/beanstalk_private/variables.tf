@@ -1,0 +1,101 @@
+variable "name_prefix" {
+  description = "Prefix for Elastic Beanstalk and security group names."
+  type        = string
+  validation {
+    condition     = length(var.name_prefix) <= 19 && can(regex("^[a-z0-9]+(-[a-z0-9]+)*$", var.name_prefix))
+    error_message = "Use a lowercase prefix of at most 19 characters with letters, digits and hyphens."
+  }
+}
+
+variable "service_name" {
+  description = "Service deployed by this environment."
+  type        = string
+  validation {
+    condition     = contains(["identity-service", "catalog-service"], var.service_name)
+    error_message = "The service must be identity-service or catalog-service."
+  }
+}
+
+variable "vpc_id" {
+  description = "VPC containing the environment."
+  type        = string
+}
+
+variable "private_subnet_ids" {
+  description = "Private instance and load balancer subnet IDs in different availability zones."
+  type        = list(string)
+  validation {
+    condition     = length(distinct(var.private_subnet_ids)) >= 2
+    error_message = "Provide at least two distinct private subnets in different availability zones."
+  }
+}
+
+variable "allowed_listener_security_groups" {
+  description = "Named security groups allowed to reach the private listener on TCP 443."
+  type        = map(string)
+  default     = {}
+}
+
+variable "listener_certificate_arn" {
+  description = "ACM certificate ARN for the private HTTPS listener."
+  type        = string
+}
+
+variable "solution_stack_name" {
+  description = "An available Elastic Beanstalk Docker solution stack."
+  type        = string
+}
+
+variable "instance_profile_name" {
+  description = "Existing EC2 instance profile with the required application and ECR permissions."
+  type        = string
+}
+
+variable "service_role_name" {
+  description = "Existing Elastic Beanstalk service role."
+  type        = string
+}
+
+variable "instance_type" {
+  description = "EC2 instance type, selected after checking Learner Lab support and costs."
+  type        = string
+}
+
+variable "min_instances" {
+  description = "Minimum instance count; choose after estimating costs."
+  type        = number
+  validation {
+    condition     = var.min_instances >= 1 && floor(var.min_instances) == var.min_instances
+    error_message = "min_instances must be a positive integer."
+  }
+}
+
+variable "max_instances" {
+  description = "Maximum instance count; choose after estimating costs."
+  type        = number
+  validation {
+    condition     = var.max_instances >= 1 && floor(var.max_instances) == var.max_instances && var.max_instances >= var.min_instances
+    error_message = "max_instances must be an integer greater than or equal to min_instances."
+  }
+}
+
+variable "version_label" {
+  description = "Unique Elastic Beanstalk application version label."
+  type        = string
+}
+
+variable "bundle_bucket" {
+  description = "S3 bucket containing the already-uploaded application source bundle."
+  type        = string
+}
+
+variable "bundle_key" {
+  description = "S3 object key of the application source bundle."
+  type        = string
+}
+
+variable "tags" {
+  description = "Common resource tags."
+  type        = map(string)
+  default     = {}
+}
