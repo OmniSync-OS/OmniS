@@ -8,12 +8,6 @@ variable "name_prefix" {
   }
 }
 
-variable "include_keycloak" {
-  description = "Create separate secret metadata for Keycloak."
-  type        = bool
-  default     = false
-}
-
 variable "recovery_window_in_days" {
   description = "Secret deletion recovery window; zero permanently deletes the secret."
   type        = number

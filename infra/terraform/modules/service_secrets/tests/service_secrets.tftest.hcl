@@ -10,7 +10,7 @@ run "creates_separate_secret_metadata_without_values" {
 
   assert {
     condition = (
-      toset(keys(aws_secretsmanager_secret.service)) == toset(["identity-service", "catalog-service"]) &&
+      toset(keys(aws_secretsmanager_secret.service)) == toset(["identity-service", "catalog-service", "keycloak"]) &&
       alltrue([
         for service, secret in aws_secretsmanager_secret.service :
         secret.name == "omnisync-qa/${service}" &&
@@ -19,23 +19,6 @@ run "creates_separate_secret_metadata_without_values" {
       ])
     )
     error_message = "Each service needs a separate environment-specific secret with a recovery window."
-  }
-}
-
-run "optionally_creates_keycloak_secret" {
-  command = apply
-
-  variables {
-    include_keycloak = true
-  }
-
-  assert {
-    condition = (
-      toset(keys(aws_secretsmanager_secret.service)) == toset(["identity-service", "catalog-service", "keycloak"]) &&
-      aws_secretsmanager_secret.service["keycloak"].name == "omnisync-qa/keycloak" &&
-      aws_secretsmanager_secret.service["keycloak"].recovery_window_in_days == 7
-    )
-    error_message = "Enabling Keycloak must add its own secret without replacing the service secrets."
   }
 }
 

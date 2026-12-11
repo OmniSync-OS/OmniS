@@ -1,16 +1,15 @@
 # Secretos de los servicios
 
-Este módulo crea únicamente los metadatos de dos secretos separados para
-Identity y Catalog. **No crea versiones ni recibe valores secretos**, por lo
+Este módulo crea únicamente los metadatos de secretos separados para
+Identity, Catalog y Keycloak. **No crea versiones ni recibe valores secretos**, por lo
 que los servicios no pueden iniciarse hasta que un operador autorizado
 configure el contenido de cada secreto en Secrets Manager. Las propiedades
 requeridas están documentadas en `apps/identity-service/README.md`.
 No pase contraseñas mediante Terraform, variables de comandos ni Git.
 
-Para Keycloak, `include_keycloak = true` agrega un tercer secreto separado,
-también sin valor inicial. Por defecto no se crea y los secretos existentes
-no se sustituyen. Revise el plan antes de aplicar: el secreto adicional genera
-cargos y su uso requiere configurar sus valores fuera de Terraform.
+El secreto de Keycloak tampoco tiene valor inicial. Revise el plan antes de
+aplicar: el secreto adicional genera cargos y su uso requiere configurar sus
+valores fuera de Terraform.
 
 Separar secretos no garantiza aislamiento IAM: si ambas instancias utilizan
 LabInstanceProfile/LabRole, comparten los permisos de ese rol. Verifique los
