@@ -14,7 +14,10 @@ RUN ./gradlew :apps:catalog-service:bootJar --no-daemon -x test
 
 FROM eclipse-temurin:21-jre
 WORKDIR /app
-RUN useradd --no-create-home --shell /usr/sbin/nologin omnisync
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && useradd --no-create-home --shell /usr/sbin/nologin omnisync
 COPY --from=build /workspace/apps/catalog-service/build/libs/*.jar app.jar
 USER omnisync
 

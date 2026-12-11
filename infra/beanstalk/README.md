@@ -41,6 +41,12 @@ la configuración y los secretos, y los health checks. Además hay que verificar
 el soporte real de digest y los permisos en Learner Lab. No publicar ni
 desplegar sin revisar costos y autorización; el workflow CD sigue deshabilitado.
 
+Las imágenes de ambos servicios actualizan los paquetes del sistema durante
+la construcción. Para obtener actualizaciones nuevas, reconstruya sin reutilizar
+esa capa de caché y escanee la imagen resultante antes de desplegarla. El
+escaneo básico de ECR cubre paquetes del sistema operativo; no sustituye un
+análisis de dependencias Java ni garantiza que no existan vulnerabilidades.
+
 Pruebas locales:
 
 ```powershell
