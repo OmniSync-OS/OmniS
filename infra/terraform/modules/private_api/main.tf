@@ -1,4 +1,9 @@
 locals {
+  custom_domain_configured = (
+    try(length(trimspace(var.api_domain)) > 0, false) &&
+    try(length(trimspace(var.api_certificate_arn)) > 0, false)
+  )
+
   routes = {
     "ANY /api/v1/tenants"                   = "identity"
     "ANY /api/v1/tenants/{proxy+}"          = "identity"
@@ -34,8 +39,15 @@ resource "aws_apigatewayv2_vpc_link" "this" {
 resource "aws_apigatewayv2_api" "this" {
   name                         = "${var.name_prefix}-api"
   protocol_type                = "HTTP"
-  disable_execute_api_endpoint = true
+  disable_execute_api_endpoint = !var.use_execute_api_endpoint
   tags                         = var.tags
+
+  lifecycle {
+    precondition {
+      condition     = var.use_execute_api_endpoint || local.custom_domain_configured
+      error_message = "A custom API domain and certificate ARN are required unless the AWS endpoint is enabled."
+    }
+  }
 }
 
 resource "aws_apigatewayv2_authorizer" "jwt" {
@@ -94,6 +106,8 @@ resource "aws_apigatewayv2_stage" "default" {
 }
 
 resource "aws_apigatewayv2_domain_name" "this" {
+  count = var.use_execute_api_endpoint ? 0 : 1
+
   domain_name = var.api_domain
   tags        = var.tags
 
@@ -105,7 +119,19 @@ resource "aws_apigatewayv2_domain_name" "this" {
 }
 
 resource "aws_apigatewayv2_api_mapping" "this" {
+  count = var.use_execute_api_endpoint ? 0 : 1
+
   api_id      = aws_apigatewayv2_api.this.id
-  domain_name = aws_apigatewayv2_domain_name.this.id
+  domain_name = aws_apigatewayv2_domain_name.this[0].id
   stage       = aws_apigatewayv2_stage.default.id
+}
+
+moved {
+  from = aws_apigatewayv2_domain_name.this
+  to   = aws_apigatewayv2_domain_name.this[0]
+}
+
+moved {
+  from = aws_apigatewayv2_api_mapping.this
+  to   = aws_apigatewayv2_api_mapping.this[0]
 }

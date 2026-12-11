@@ -86,3 +86,50 @@ run "rejects_http_issuer" {
 
   expect_failures = [var.jwt_issuer]
 }
+
+run "temporary_aws_endpoint_keeps_private_jwt_integrations" {
+  command = apply
+
+  variables {
+    use_execute_api_endpoint = true
+    api_domain               = null
+    api_certificate_arn      = null
+  }
+
+  assert {
+    condition = (
+      !aws_apigatewayv2_api.this.disable_execute_api_endpoint &&
+      length(aws_apigatewayv2_domain_name.this) == 0 &&
+      length(aws_apigatewayv2_api_mapping.this) == 0 &&
+      output.api_url == aws_apigatewayv2_api.this.api_endpoint &&
+      output.regional_domain_name == null &&
+      output.regional_hosted_zone_id == null &&
+      alltrue([for route in aws_apigatewayv2_route.service : route.authorization_type == "JWT"]) &&
+      alltrue([for integration in aws_apigatewayv2_integration.service : integration.connection_type == "VPC_LINK" && length(integration.tls_config) == 1])
+    )
+    error_message = "The AWS endpoint must retain JWT authorization and TLS private integrations without creating a custom domain."
+  }
+}
+
+run "custom_domain_requires_certificate" {
+  command = plan
+
+  variables {
+    api_certificate_arn = ""
+  }
+
+  expect_failures = [aws_apigatewayv2_api.this]
+}
+
+run "custom_domain_accepts_certificate_computed_during_apply" {
+  command = plan
+
+  module {
+    source = "./tests/fixtures/computed_certificate"
+  }
+
+  assert {
+    condition     = output.api_url == "https://api.example.test"
+    error_message = "A certificate ARN computed during apply must not prevent planning the custom domain."
+  }
+}

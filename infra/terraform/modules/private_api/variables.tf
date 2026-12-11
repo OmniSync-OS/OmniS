@@ -21,11 +21,19 @@ variable "private_subnet_ids" {
 variable "api_domain" {
   description = "Custom HTTPS domain for the public API, without a scheme or path."
   type        = string
+  default     = null
 }
 
 variable "api_certificate_arn" {
   description = "ARN of an ACM certificate in the same region covering the API domain."
   type        = string
+  default     = null
+}
+
+variable "use_execute_api_endpoint" {
+  description = "Temporarily use the public AWS-managed HTTPS endpoint instead of a custom domain."
+  type        = bool
+  default     = false
 }
 
 variable "jwt_issuer" {
