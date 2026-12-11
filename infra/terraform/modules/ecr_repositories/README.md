@@ -28,8 +28,21 @@ Set-Location .\infra\terraform\modules\ecr_repositories
 $env:AWS_REGION = "us-east-1"
 terraform init -input=false -lockfile=readonly
 terraform validate
-terraform plan -input=false -var="name_prefix=omnisync-qa" -out=qa-ecr.tfplan
+terraform plan -input=false '-var=name_prefix=omnisync-qa' -out=qa-ecr.tfplan
 ```
+
+Las comillas simples mantienen el argumento completo de `-var` en PowerShell.
+Si `init` falla por acceso al registro y ya existe una copia local del
+proveedor en el módulo de red de este equipo, se puede inicializar sin
+consultar el registro:
+
+```powershell
+$providerDir = (Resolve-Path ..\network\.terraform\providers).Path
+terraform init -input=false -lockfile=readonly "-plugin-dir=$providerDir"
+```
+
+Si esa carpeta no existe, hay que resolver la conexión al registro de
+Terraform; no descargue proveedores de fuentes no verificadas.
 
 Confirme previamente la cuenta y región del Learner Lab. El plan debe mostrar
 dos repositorios nuevos, sin cambios ni eliminaciones de otros recursos.
