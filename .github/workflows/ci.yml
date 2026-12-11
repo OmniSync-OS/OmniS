@@ -2,13 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, QA]
   pull_request:
-    branches: [main]
+    branches: [main, QA]
 
-# Cancel superseded runs on the same branch/PR to save CI minutes.
+# Preserve checks for earlier pushes when a later push changes different paths.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.ref }}-${{ github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -17,6 +17,9 @@ jobs:
   # Service), so its CI should be independent too.
   changes:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       identity: ${{ steps.filter.outputs.identity-service }}
       catalog: ${{ steps.filter.outputs.catalog-service }}
@@ -25,6 +28,7 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: filter
         with:
+          base: ${{ github.ref }}
           filters: |
             identity-service:
               - 'apps/identity-service/**'
@@ -33,6 +37,7 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
               - 'gradlew.bat'
+              - '.dockerignore'
               - '.github/workflows/ci.yml'
               - 'k6/**'
               - 'e2e/playwright/**'
@@ -43,6 +48,7 @@ jobs:
               - 'gradle/**'
               - 'gradlew'
               - 'gradlew.bat'
+              - '.dockerignore'
               - '.github/workflows/ci.yml'
               - 'k6/**'
               - 'e2e/playwright/**'
@@ -70,9 +76,29 @@ jobs:
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
       - name: Unit & integration tests
+        env:
+          IDENTITY_DB_INTEGRATION_TEST: 'true'
         run: ./gradlew :apps:identity-service:test --no-daemon
       - name: Build boot jar
         run: ./gradlew :apps:identity-service:bootJar --no-daemon
+      - name: Build and smoke-test Docker image
+        run: |
+          docker build --quiet -f apps/identity-service/Dockerfile -t omnisync-identity:ci .
+          docker run -d --name omnisync-identity-ci --network host omnisync-identity:ci
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8083/actuator/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs omnisync-identity-ci
+          exit 1
+      - name: Remove Docker test container
+        if: always()
+        run: |
+          if [ -n "$(docker ps -aq --filter name='^/omnisync-identity-ci$')" ]; then
+            docker rm -f omnisync-identity-ci
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -150,6 +176,24 @@ jobs:
         run: ./gradlew :apps:catalog-service:test --no-daemon
       - name: Build boot jar
         run: ./gradlew :apps:catalog-service:bootJar --no-daemon
+      - name: Build and smoke-test Docker image
+        run: |
+          docker build --quiet -f apps/catalog-service/Dockerfile -t omnisync-catalog:ci .
+          docker run -d --name omnisync-catalog-ci --network host omnisync-catalog:ci
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent http://127.0.0.1:8084/actuator/health > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs omnisync-catalog-ci
+          exit 1
+      - name: Remove Docker test container
+        if: always()
+        run: |
+          if [ -n "$(docker ps -aq --filter name='^/omnisync-catalog-ci$')" ]; then
+            docker rm -f omnisync-catalog-ci
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -197,9 +241,7 @@ jobs:
         with: { name: catalog-service-boot-log, path: catalog-service.log }
 
   # --- Functional/E2E (Playwright) ----------------------------------------
-  # Hits the REST APIs of both services directly (no web console exists
-  # yet) to verify the public contract: health endpoints are up and
-  # protected endpoints correctly reject unauthenticated requests.
+  # Exercises both APIs with a disposable Keycloak realm and real databases.
   playwright-e2e:
     needs: [changes, k6-smoke-identity, k6-smoke-catalog]
     if: |
@@ -227,16 +269,42 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '21' }
       - uses: gradle/actions/setup-gradle@v4
+      - name: Start disposable Keycloak
+        run: |
+          admin_password="$(openssl rand -hex 24)"
+          identity_secret="$(openssl rand -hex 24)"
+          platform_password="$(openssl rand -hex 24)"
+          echo "::add-mask::$admin_password"
+          echo "::add-mask::$identity_secret"
+          echo "::add-mask::$platform_password"
+          {
+            echo "KEYCLOAK_TEST_URL=http://localhost:18080"
+            echo "KEYCLOAK_TEST_ADMIN_USER=e2e-admin"
+            echo "KEYCLOAK_TEST_ADMIN_PASSWORD=$admin_password"
+            echo "KEYCLOAK_TEST_IDENTITY_SECRET=$identity_secret"
+            echo "KEYCLOAK_TEST_PLATFORM_PASSWORD=$platform_password"
+            echo "KEYCLOAK_E2E_ENABLED=true"
+          } >> "$GITHUB_ENV"
+          docker run -d --name omnisync-e2e-keycloak \
+            -p 127.0.0.1:18080:8080 \
+            -e KC_BOOTSTRAP_ADMIN_USERNAME=e2e-admin \
+            -e KC_BOOTSTRAP_ADMIN_PASSWORD="$admin_password" \
+            quay.io/keycloak/keycloak:26.0.7 start-dev
+          npx wait-on -t 180000 http://localhost:18080/realms/master/.well-known/openid-configuration
+      - name: Configure disposable Keycloak realm
+        run: node e2e/playwright/setup-keycloak.mjs
       - name: Build both services
         run: |
           ./gradlew :apps:identity-service:bootJar :apps:catalog-service:bootJar --no-daemon
       - name: Boot both services
         run: |
+          OMNISYNC_KEYCLOAK_SERVER_URL="$KEYCLOAK_TEST_URL" \
+          OMNISYNC_KEYCLOAK_ADMIN_CLIENT_SECRET="$KEYCLOAK_TEST_IDENTITY_SECRET" \
           nohup java -jar apps/identity-service/build/libs/*.jar --server.port=8083 \
-            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri="$KEYCLOAK_TEST_URL/realms/omnisync" \
             > identity-service.log 2>&1 &
           nohup java -jar apps/catalog-service/build/libs/*.jar --server.port=8084 \
-            --spring.security.oauth2.resourceserver.jwt.issuer-uri=https://accounts.google.com \
+            --spring.security.oauth2.resourceserver.jwt.issuer-uri="$KEYCLOAK_TEST_URL/realms/omnisync" \
             --omnisync.identity-service.base-url=http://localhost:8083 \
             > catalog-service.log 2>&1 &
           npx wait-on -t 60000 http://localhost:8083/actuator/health http://localhost:8084/actuator/health
@@ -256,4 +324,12 @@ jobs:
         with:
           name: playwright-report
           path: e2e/playwright/playwright-report
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-service-logs
+          path: |
+            identity-service.log
+            catalog-service.log
           retention-days: 7

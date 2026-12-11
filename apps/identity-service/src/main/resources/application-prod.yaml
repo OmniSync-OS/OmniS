@@ -2,7 +2,7 @@
 # Secret values are loaded from AWS Secrets Manager at startup.
 spring:
   config:
-    import: "aws-secretsmanager:/omnisync/identity-service"
+    import: "aws-secretsmanager:${IDENTITY_SECRET_ARN}"
   datasource:
     url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/identity_db
     username: ${DB_USERNAME}
@@ -16,6 +16,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          audiences: ${IDENTITY_JWT_AUDIENCE}
   cloud:
     aws:
       secretsmanager:

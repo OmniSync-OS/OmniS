@@ -9,8 +9,7 @@ import java.util.UUID;
 /**
  * A Tenant represents a paperie chain (the SaaS customer) onboarded onto
  * OmniSync OS. Every other microservice scopes its data by {@code tenantId},
- * which is minted here and propagated as a custom claim in the JWTs issued
- * by Keycloak (via a group attribute mapper on {@link #keycloakGroupId}).
+ * which is minted here and represented by a tenant group in Keycloak.
  */
 @Entity
 @Table(name = "t_tenant", uniqueConstraints = @UniqueConstraint(columnNames = "slug"))

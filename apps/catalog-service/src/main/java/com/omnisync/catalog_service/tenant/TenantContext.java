@@ -1,8 +1,8 @@
 package com.omnisync.catalog_service.tenant;
 
 /**
- * Holds the current request's tenant id, extracted from the {@code tenant_id}
- * claim of the validated JWT (see {@link TenantContextFilter}). Every
+ * Holds the current request's tenant id, extracted from a tenant group in the
+ * validated JWT (see {@link TenantContextFilter}). Every
  * repository/service call in Catalog must go through this context instead of
  * trusting a tenant id supplied by the client, so one papelería chain can
  * never read or write another tenant's catalog.

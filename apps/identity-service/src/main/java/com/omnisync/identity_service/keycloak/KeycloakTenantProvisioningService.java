@@ -15,7 +15,6 @@ import org.keycloak.representations.idm.GroupRepresentation;
 import org.keycloak.representations.idm.UserRepresentation;
 import org.springframework.stereotype.Service;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -23,15 +22,11 @@ import java.util.UUID;
 /**
  * Thin wrapper around the Keycloak Admin REST API. OmniSync uses a single
  * shared realm ({@code omnisync.keycloak.realm}) and models each tenant as a
- * Keycloak Group whose {@code tenant_id} attribute is projected into issued
- * JWTs via a group attribute mapper configured on that realm. This keeps
- * tenant isolation at the group/claim level instead of provisioning one
- * realm per tenant, which does not scale operationally.
+ * Keycloak Group. A standard group-membership mapper includes group paths in
+ * issued JWTs; Catalog accepts exactly one root tenant group per user.
  *
- * <p>Every call crosses the network to Keycloak, so it is wrapped with a
- * Resilience4j circuit breaker + retry (configured in application.yaml under
- * {@code resilience4j.*}) to fail fast instead of cascading failures to
- * dependent services (Identity is on the critical path for every login).
+ * <p>Calls are protected by a circuit breaker. Creation requests are not
+ * retried automatically because their outcome may be unknown after a timeout.
  */
 @Service
 @RequiredArgsConstructor
@@ -44,12 +39,11 @@ public class KeycloakTenantProvisioningService {
     private final KeycloakAdminProperties properties;
 
     @CircuitBreaker(name = "keycloak-admin")
-    @Retry(name = "keycloak-admin")
     public String createTenantGroup(UUID tenantId, String tenantName) {
         RealmResource realm = realm();
 
         GroupRepresentation group = new GroupRepresentation();
-        group.setName(tenantName);
+        group.setName("tenant-" + tenantId);
         group.setAttributes(Map.of(TENANT_ID_ATTRIBUTE, List.of(tenantId.toString())));
 
         try (Response response = realm.groups().add(group)) {
@@ -78,7 +72,6 @@ public class KeycloakTenantProvisioningService {
     }
 
     @CircuitBreaker(name = "keycloak-admin")
-    @Retry(name = "keycloak-admin")
     public String provisionUser(String keycloakGroupId, ProvisionUserRequestDTO request) {
         RealmResource realm = realm();
 

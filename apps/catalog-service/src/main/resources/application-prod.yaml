@@ -1,7 +1,7 @@
 # Activated on Elastic Beanstalk via SPRING_PROFILES_ACTIVE=prod.
 spring:
   config:
-    import: "aws-secretsmanager:/omnisync/catalog-service"
+    import: "aws-secretsmanager:${CATALOG_SECRET_ARN}"
   data:
     mongodb:
       uri: ${MONGODB_ATLAS_URI}
@@ -10,6 +10,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          audiences: ${CATALOG_JWT_AUDIENCE}
   cloud:
     aws:
       secretsmanager:

@@ -15,7 +15,7 @@ spring:
     driver-class-name: org.postgresql.Driver
   jpa:
     hibernate:
-      ddl-auto: update
+      ddl-auto: validate
     show-sql: true
     properties:
       hibernate:
@@ -25,6 +25,7 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: http://localhost:8080/realms/omnisync
+          audiences: ${IDENTITY_JWT_AUDIENCE:omnisync-identity}
 
 omnisync:
   keycloak:
