@@ -1,0 +1,7 @@
+resource "aws_secretsmanager_secret" "service" {
+  for_each = toset(["identity-service", "catalog-service"])
+
+  name                    = "${var.name_prefix}/${each.key}"
+  recovery_window_in_days = var.recovery_window_in_days
+  tags                    = var.tags
+}
