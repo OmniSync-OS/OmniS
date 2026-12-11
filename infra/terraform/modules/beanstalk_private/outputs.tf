@@ -8,6 +8,13 @@ output "instance_security_group_id" {
   value       = aws_security_group.instance.id
 }
 
+output "listener_source_security_group_ids" {
+  description = "Named security groups permitted to connect to the private listener."
+  value = {
+    for name, rule in aws_vpc_security_group_ingress_rule.listener : name => rule.referenced_security_group_id
+  }
+}
+
 output "https_listener_arn" {
   description = "HTTPS listener ARN for the API Gateway VPC Link integration."
   value       = data.aws_lb_listener.https.arn

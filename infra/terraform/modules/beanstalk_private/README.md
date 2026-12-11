@@ -29,6 +29,12 @@ permitir su grupo de seguridad en `allowed_listener_security_groups`.
 Catalog necesita además una ruta segura hacia Identity para `/internal/**`;
 esta comunicación, Keycloak, Secrets Manager, PostgreSQL, MongoDB Atlas,
 DNS y salida a Internet o endpoints privados aún no están integrados.
+Para la demostración privada, el grupo de seguridad de las instancias de
+Catalog debe figurar en `allowed_listener_security_groups` de Identity,
+además del grupo del nodo de acceso. Catalog debe usar el nombre TLS de
+Identity y confiar en su certificado; autorizar el grupo no configura DNS ni
+la confianza TLS. El ejemplo de prueba `tests/fixtures/private_demo` verifica
+esta composición con AWS simulado y no debe aplicarse como entorno real.
 No pasar valores secretos en variables Terraform o ajustes del entorno.
 `secret_arn` es solamente el identificador de un secreto ya existente, no su
 contenido; el perfil de instancia debe poder leer ese secreto y descifrarlo.

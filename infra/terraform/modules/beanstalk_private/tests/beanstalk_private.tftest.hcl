@@ -133,3 +133,22 @@ run "composes_with_api_gateway" {
     error_message = "Both service environments must compose with the API Gateway module without dependency cycles."
   }
 }
+
+run "composes_private_demo_with_catalog_to_identity_access" {
+  command = apply
+
+  module {
+    source = "./tests/fixtures/private_demo"
+  }
+
+  assert {
+    condition = (
+      length(output.identity_listener_sources) == 2 &&
+      output.identity_listener_sources.demo == "sg-demo" &&
+      output.identity_listener_sources.catalog == output.catalog_instance_security_group_id &&
+      length(output.catalog_listener_sources) == 1 &&
+      output.catalog_listener_sources.demo == "sg-demo"
+    )
+    error_message = "The demo node must reach both listeners, and only Catalog must additionally reach Identity."
+  }
+}
