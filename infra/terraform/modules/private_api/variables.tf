@@ -47,6 +47,12 @@ variable "jwt_issuer" {
   }
 }
 
+variable "enable_jwt_authorizers" {
+  description = "Create JWT authorizers and service routes only after the issuer discovery endpoint exists."
+  type        = bool
+  default     = true
+}
+
 variable "keycloak_realm" {
   description = "Keycloak realm published through this API when identity_provider is set."
   type        = string

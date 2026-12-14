@@ -46,6 +46,7 @@ module "keycloak" {
   instance_profile_name      = var.instance_profile_name
   secret_arn                 = local.secret_arns["keycloak"]
   database_security_group_id = local.database_sg
+  public_base_url            = var.keycloak_public_base_url
   tags                       = var.tags
 
   allowed_listener_security_groups = {
@@ -116,6 +117,7 @@ module "api" {
   private_subnet_ids       = local.private_subnet_ids
   use_execute_api_endpoint = true
   backend_protocol         = "HTTP"
+  enable_jwt_authorizers   = var.enable_jwt_authorizers
   tags                     = var.tags
 
   identity_provider = {

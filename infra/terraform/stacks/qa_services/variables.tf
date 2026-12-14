@@ -51,6 +51,23 @@ variable "catalog_version_label" {
   type        = string
 }
 
+variable "enable_jwt_authorizers" {
+  description = "Enable protected service routes after the Keycloak realm has been bootstrapped."
+  type        = bool
+  default     = false
+}
+
+variable "keycloak_public_base_url" {
+  description = "Public API HTTPS origin Keycloak uses for issuer and JWKS URLs."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.keycloak_public_base_url == null || startswith(var.keycloak_public_base_url, "https://")
+    error_message = "The Keycloak public base URL must use HTTPS."
+  }
+}
+
 variable "tags" {
   type    = map(string)
   default = { Environment = "qa", Project = "omnisync" }

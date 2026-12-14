@@ -1,7 +1,7 @@
 mock_provider "aws" {
   mock_resource "aws_elastic_beanstalk_environment" {
     defaults = {
-      load_balancers = ["example-alb"]
+      load_balancers = ["arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/example-alb/0123456789abcdef"]
     }
   }
 }

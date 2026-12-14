@@ -82,7 +82,7 @@ resource "aws_apigatewayv2_api" "this" {
 }
 
 resource "aws_apigatewayv2_authorizer" "jwt" {
-  for_each = var.services
+  for_each = var.enable_jwt_authorizers ? var.services : {}
 
   api_id           = aws_apigatewayv2_api.this.id
   authorizer_type  = "JWT"
@@ -129,10 +129,7 @@ resource "aws_apigatewayv2_integration" "identity_provider" {
   integration_uri        = var.identity_provider.listener_arn
   payload_format_version = "1.0"
   request_parameters = {
-    "overwrite:path"                     = "$request.path"
-    "overwrite:header.X-Forwarded-Host"  = "$context.domainName"
-    "overwrite:header.X-Forwarded-Proto" = "https"
-    "overwrite:header.X-Forwarded-Port"  = "443"
+    "overwrite:path" = "$request.path"
   }
 
   dynamic "tls_config" {
@@ -154,7 +151,7 @@ resource "aws_apigatewayv2_route" "identity_provider" {
 }
 
 resource "aws_apigatewayv2_route" "service" {
-  for_each = local.routes
+  for_each = var.enable_jwt_authorizers ? local.routes : {}
 
   api_id             = aws_apigatewayv2_api.this.id
   route_key          = each.key

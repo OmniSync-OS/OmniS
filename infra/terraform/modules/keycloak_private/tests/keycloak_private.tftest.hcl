@@ -73,3 +73,16 @@ run "rejects_a_secret_value_instead_of_an_arn" {
 
   expect_failures = [var.secret_arn]
 }
+
+run "configures_public_https_hostname" {
+  command = plan
+
+  variables {
+    public_base_url = "https://api.example.test"
+  }
+
+  assert {
+    condition     = strcontains(aws_instance.keycloak.user_data, "KC_HOSTNAME=https://api.example.test")
+    error_message = "Keycloak must publish HTTPS issuer and JWKS URLs through the public API."
+  }
+}

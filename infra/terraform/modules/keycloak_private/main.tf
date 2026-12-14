@@ -69,9 +69,10 @@ resource "aws_instance" "keycloak" {
   user_data_replace_on_change = true
 
   user_data = templatefile("${path.module}/user_data.sh.tftpl", {
-    region     = var.region
-    secret_arn = var.secret_arn
-    image      = var.keycloak_image
+    region          = var.region
+    secret_arn      = var.secret_arn
+    image           = var.keycloak_image
+    public_base_url = var.public_base_url
   })
 
   metadata_options {

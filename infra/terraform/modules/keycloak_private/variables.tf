@@ -67,6 +67,17 @@ variable "keycloak_image" {
   default     = "quay.io/keycloak/keycloak:26.0.7"
 }
 
+variable "public_base_url" {
+  description = "Optional public HTTPS base URL Keycloak uses for issuer and JWKS links."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.public_base_url == null || can(regex("^https://[A-Za-z0-9.-]+$", var.public_base_url))
+    error_message = "The public base URL must be an HTTPS origin without a path or query."
+  }
+}
+
 variable "tags" {
   description = "Common resource tags."
   type        = map(string)

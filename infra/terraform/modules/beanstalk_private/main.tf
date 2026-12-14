@@ -131,7 +131,7 @@ resource "aws_elastic_beanstalk_environment" "service" {
 }
 
 data "aws_lb" "service" {
-  name = one(aws_elastic_beanstalk_environment.service.load_balancers)
+  arn = one(aws_elastic_beanstalk_environment.service.load_balancers)
 }
 
 data "aws_lb_listener" "https" {

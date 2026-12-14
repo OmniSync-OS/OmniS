@@ -24,6 +24,9 @@ jq -er '[
   "KC_BOOTSTRAP_ADMIN_PASSWORD=\(.KEYCLOAK_ADMIN_PASSWORD)"
 ] | join("\n")' secret.json > env
 rm -f secret.json
+%{ if public_base_url != null ~}
+printf '%s\n' 'KC_HOSTNAME=${public_base_url}' >> env
+%{ endif ~}
 
 docker run -d --name keycloak --restart unless-stopped \
   --env-file env \
