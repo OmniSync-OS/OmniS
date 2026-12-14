@@ -1,0 +1,41 @@
+name: Terraform QA services
+
+on:
+  push:
+    branches: [main, QA]
+    paths:
+      - 'infra/terraform/modules/keycloak_private/**'
+      - 'infra/terraform/stacks/qa_services/**'
+      - '.github/workflows/terraform-qa-services.yml'
+  pull_request:
+    branches: [main, QA]
+    paths:
+      - 'infra/terraform/modules/keycloak_private/**'
+      - 'infra/terraform/stacks/qa_services/**'
+      - '.github/workflows/terraform-qa-services.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        directory:
+          - infra/terraform/modules/keycloak_private
+          - infra/terraform/stacks/qa_services
+    defaults:
+      run:
+        working-directory: ${{ matrix.directory }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.15.8
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false -lockfile=readonly
+      - run: terraform validate -no-color
+      - name: Test with a mocked AWS provider
+        if: ${{ matrix.directory == 'infra/terraform/modules/keycloak_private' }}
+        run: terraform test -no-color
