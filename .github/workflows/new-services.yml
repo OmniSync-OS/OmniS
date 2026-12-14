@@ -1,0 +1,71 @@
+name: Config and Inventory services
+
+on:
+  push:
+    branches: [main, QA]
+    paths:
+      - 'apps/config-service/**'
+      - 'apps/inventory-service/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - '.dockerignore'
+      - '.github/workflows/new-services.yml'
+  pull_request:
+    branches: [main, QA]
+    paths:
+      - 'apps/config-service/**'
+      - 'apps/inventory-service/**'
+      - 'build.gradle'
+      - 'settings.gradle'
+      - 'gradle/**'
+      - 'gradlew'
+      - '.dockerignore'
+      - '.github/workflows/new-services.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    services:
+      mariadb:
+        image: mariadb:11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: inventory_db
+          MARIADB_USER: inventory
+          MARIADB_PASSWORD: inventory
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+      dynamodb:
+        image: amazon/dynamodb-local:latest
+        ports: ['8000:8000']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit and integration tests
+        env:
+          INVENTORY_DB_INTEGRATION_TEST: 'true'
+          CONFIG_DYNAMODB_INTEGRATION_TEST: 'true'
+        run: ./gradlew :apps:config-service:test :apps:inventory-service:test --no-daemon
+      - name: Build boot jars
+        run: ./gradlew :apps:config-service:bootJar :apps:inventory-service:bootJar --no-daemon
+      - name: Build Docker images
+        run: |
+          docker build --quiet -f apps/config-service/Dockerfile -t omnisync-config:ci .
+          docker build --quiet -f apps/inventory-service/Dockerfile -t omnisync-inventory:ci .
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: new-services-test-reports
+          path: |
+            apps/config-service/build/reports/tests
+            apps/inventory-service/build/reports/tests
+          retention-days: 7
