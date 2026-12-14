@@ -29,6 +29,7 @@ infra/terraform/**/*.tfvars.json
 infra/terraform/**/*.tfplan
 infra/terraform/**/.terraform.lock.hcl
 !infra/terraform/modules/*/.terraform.lock.hcl
+!infra/terraform/stacks/*/.terraform.lock.hcl
 infra/terraform/**/crash.log
 
 # --- k6 / Playwright ---
