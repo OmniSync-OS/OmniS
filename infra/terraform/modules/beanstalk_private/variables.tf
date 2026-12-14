@@ -37,8 +37,19 @@ variable "allowed_listener_security_groups" {
 }
 
 variable "listener_certificate_arn" {
-  description = "ACM certificate ARN for the private HTTPS listener."
+  description = "ACM certificate ARN for the private HTTPS listener; unused with the HTTP listener."
   type        = string
+  default     = null
+}
+
+variable "listener_protocol" {
+  description = "HTTPS (default) or HTTP. HTTP is only for QA inside the private VPC until a domain certificate exists."
+  type        = string
+  default     = "HTTPS"
+  validation {
+    condition     = contains(["HTTP", "HTTPS"], var.listener_protocol)
+    error_message = "listener_protocol must be HTTP or HTTPS."
+  }
 }
 
 variable "solution_stack_name" {

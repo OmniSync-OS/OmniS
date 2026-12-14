@@ -8,8 +8,9 @@ const ports = {
 };
 
 function main(args) {
-    if (args.length !== 3 || !Object.hasOwn(ports, args[0])) {
-        throw new Error('Usage: node create-dockerrun.mjs <identity-service|catalog-service> <ECR-image-digest> <output-directory>');
+    const withPlatform = args[3] !== '--no-platform';
+    if (![3, 4].includes(args.length) || (args.length === 4 && withPlatform) || !Object.hasOwn(ports, args[0])) {
+        throw new Error('Usage: node create-dockerrun.mjs <identity-service|catalog-service> <ECR-image-digest> <output-directory> [--no-platform]');
     }
 
     const [service, image, outputDirectory] = args;
@@ -28,11 +29,13 @@ function main(args) {
     };
     const output = join(outputDirectory, 'Dockerrun.aws.json');
     writeFileSync(output, `${JSON.stringify(dockerrun, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
-    cpSync(fileURLToPath(new URL('./platform', import.meta.url)), join(outputDirectory, '.platform'), {
-        recursive: true,
-        errorOnExist: true,
-        force: false,
-    });
+    if (withPlatform) {
+        cpSync(fileURLToPath(new URL('./platform', import.meta.url)), join(outputDirectory, '.platform'), {
+            recursive: true,
+            errorOnExist: true,
+            force: false,
+        });
+    }
     console.log(`Created ${output}`);
 }
 

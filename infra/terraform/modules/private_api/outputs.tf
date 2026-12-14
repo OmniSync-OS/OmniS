@@ -1,6 +1,11 @@
 output "vpc_link_security_group_id" {
-  description = "Allow this security group to reach the private listeners on TCP 443."
+  description = "Allow this security group to reach the private listeners on TCP 443 (80 with the HTTP backend)."
   value       = aws_security_group.vpc_link.id
+}
+
+output "jwt_issuer" {
+  description = "Issuer URL the JWT authorizers and the services must use."
+  value       = local.jwt_issuer
 }
 
 output "api_url" {

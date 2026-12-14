@@ -133,3 +133,45 @@ run "custom_domain_accepts_certificate_computed_during_apply" {
     error_message = "A certificate ARN computed during apply must not prevent planning the custom domain."
   }
 }
+
+run "http_backend_publishes_keycloak_and_derives_the_issuer" {
+  command = apply
+
+  variables {
+    api_domain               = null
+    api_certificate_arn      = null
+    use_execute_api_endpoint = true
+    jwt_issuer               = null
+    backend_protocol         = "HTTP"
+    identity_provider = {
+      listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/keycloak/a/b"
+      security_group_id = "sg-keycloak"
+    }
+    services = {
+      identity = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/identity/a/b"
+        security_group_id = "sg-identity"
+        audience          = "omnisync-identity"
+      }
+      catalog = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/catalog/a/b"
+        security_group_id = "sg-catalog"
+        audience          = "omnisync-catalog"
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      toset(keys(aws_apigatewayv2_route.identity_provider)) == toset(["ANY /realms/omnisync/{proxy+}", "ANY /resources/{proxy+}"]) &&
+      alltrue([for route in aws_apigatewayv2_route.identity_provider : route.authorization_type == "NONE"]) &&
+      length(aws_vpc_security_group_egress_rule.to_identity_provider) == 1 &&
+      alltrue([for rule in aws_vpc_security_group_egress_rule.to_service : rule.from_port == 80 && rule.to_port == 80]) &&
+      alltrue([for integration in aws_apigatewayv2_integration.service : length(integration.tls_config) == 0]) &&
+      aws_apigatewayv2_integration.identity_provider[0].request_parameters["overwrite:header.X-Forwarded-Proto"] == "https" &&
+      endswith(local.jwt_issuer, "/realms/omnisync") &&
+      startswith(local.jwt_issuer, "https://")
+    )
+    error_message = "The HTTP backend must expose only the Keycloak realm and resource paths and derive an HTTPS issuer."
+  }
+}

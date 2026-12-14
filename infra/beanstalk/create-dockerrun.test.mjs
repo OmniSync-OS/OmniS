@@ -93,3 +93,14 @@ test('refuses to overwrite an existing deployment file', t => {
     assert.notEqual(result.status, 0);
     assert.equal(readFileSync(output, 'utf8'), 'existing content');
 });
+
+test('--no-platform creates only the Dockerrun file for the HTTP QA listener', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'omnisync-dockerrun-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+    const result = run('identity-service', image('identity-service'), directory, '--no-platform');
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(existsSync(join(directory, 'Dockerrun.aws.json')));
+    assert.ok(!existsSync(join(directory, '.platform')));
+    assert.notEqual(run('identity-service', image('identity-service'), directory, '--other').status, 0);
+});

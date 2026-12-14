@@ -37,21 +37,49 @@ variable "use_execute_api_endpoint" {
 }
 
 variable "jwt_issuer" {
-  description = "Publicly reachable HTTPS Keycloak issuer URL."
+  description = "Publicly reachable HTTPS Keycloak issuer URL; when null, the URL of this API plus /realms/<realm> is used."
   type        = string
+  default     = null
 
   validation {
-    condition     = startswith(var.jwt_issuer, "https://")
+    condition     = var.jwt_issuer == null || startswith(var.jwt_issuer, "https://")
     error_message = "The JWT issuer must use HTTPS."
   }
 }
 
+variable "keycloak_realm" {
+  description = "Keycloak realm published through this API when identity_provider is set."
+  type        = string
+  default     = "omnisync"
+}
+
+variable "backend_protocol" {
+  description = "HTTPS (default, verified TLS) or HTTP. HTTP is only for QA inside the private VPC until a domain certificate exists."
+  type        = string
+  default     = "HTTPS"
+
+  validation {
+    condition     = contains(["HTTP", "HTTPS"], var.backend_protocol)
+    error_message = "backend_protocol must be HTTP or HTTPS."
+  }
+}
+
+variable "identity_provider" {
+  description = "Optional private Keycloak listener published under the realm and resources paths only."
+  type = object({
+    listener_arn      = string
+    security_group_id = string
+    tls_server_name   = optional(string)
+  })
+  default = null
+}
+
 variable "services" {
-  description = "Private TLS listener, load balancer security group, TLS name and JWT audience for each service."
+  description = "Private listener, load balancer security group, optional TLS name and JWT audience for each service."
   type = map(object({
     listener_arn      = string
     security_group_id = string
-    tls_server_name   = string
+    tls_server_name   = optional(string)
     audience          = string
   }))
 
