@@ -1,0 +1,33 @@
+#!/bin/bash
+# Runs once at first boot. Credentials are read from Secrets Manager at runtime
+# and never appear in Terraform, user data or the Terraform state.
+set -euo pipefail
+
+dnf install -y docker jq
+systemctl enable --now docker
+
+install -d -m 700 /opt/keycloak
+cd /opt/keycloak
+
+curl -fsS -o rds-ca.pem https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem
+echo "90a6f1a7978a1b1b096dca6c57511ca48d3b8cf052f8e704baf358f34ea2f21b  rds-ca.pem" | sha256sum -c -
+chmod 644 rds-ca.pem
+
+umask 077
+aws secretsmanager get-secret-value --region ${region} --secret-id ${secret_arn} \
+  --query SecretString --output text > secret.json
+jq -er '[
+  "KC_DB_URL=jdbc:postgresql://\(.DB_HOST):\(.DB_PORT)/\(.DB_NAME)?sslmode=verify-full&sslrootcert=/certs/rds-ca.pem",
+  "KC_DB_USERNAME=\(.DB_USERNAME)",
+  "KC_DB_PASSWORD=\(.DB_PASSWORD)",
+  "KC_BOOTSTRAP_ADMIN_USERNAME=\(.KEYCLOAK_ADMIN_USERNAME)",
+  "KC_BOOTSTRAP_ADMIN_PASSWORD=\(.KEYCLOAK_ADMIN_PASSWORD)"
+] | join("\n")' secret.json > env
+rm -f secret.json
+
+docker run -d --name keycloak --restart unless-stopped \
+  --env-file env \
+  -v /opt/keycloak/rds-ca.pem:/certs/rds-ca.pem:ro \
+  -p 8080:8080 \
+  ${image} start \
+  --http-enabled=true --hostname-strict=false --proxy-headers=xforwarded --db=postgres
