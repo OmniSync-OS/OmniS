@@ -1,0 +1,33 @@
+# Activated on Elastic Beanstalk via SPRING_PROFILES_ACTIVE=prod.
+spring:
+  config:
+    import: "aws-secretsmanager:${CONFIG_SECRET_ARN}"
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          audiences: ${CONFIG_JWT_AUDIENCE}
+  cloud:
+    aws:
+      secretsmanager:
+        enabled: true
+      region:
+        static: ${AWS_REGION:us-east-1}
+
+omnisync:
+  identity-service:
+    base-url: ${IDENTITY_SERVICE_BASE_URL}
+    internal-api-key: ${INTERNAL_API_KEY}
+  config:
+    dynamodb:
+      table-name: ${CONFIG_TABLE_NAME}
+      region: ${AWS_REGION:us-east-1}
+      endpoint: ""
+      create-table: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}
