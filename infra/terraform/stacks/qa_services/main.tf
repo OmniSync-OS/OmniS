@@ -56,6 +56,13 @@ module "keycloak" {
   }
 }
 
+module "config_table" {
+  source = "../../modules/dynamodb_config"
+
+  name_prefix = var.name_prefix
+  tags        = var.tags
+}
+
 module "identity" {
   source = "../../modules/beanstalk_private"
 
@@ -80,6 +87,7 @@ module "identity" {
     api     = module.api.vpc_link_security_group_id
     session = local.session_sg
     catalog = module.catalog.instance_security_group_id
+    config  = module.config.instance_security_group_id
   }
 }
 
@@ -101,6 +109,32 @@ module "catalog" {
   version_label         = var.catalog_version_label
   bundle_bucket         = var.bundle_bucket
   bundle_key            = var.catalog_bundle_key
+  tags                  = var.tags
+
+  allowed_listener_security_groups = {
+    api     = module.api.vpc_link_security_group_id
+    session = local.session_sg
+  }
+}
+
+module "config" {
+  source = "../../modules/beanstalk_private"
+
+  name_prefix           = var.name_prefix
+  service_name          = "config-service"
+  vpc_id                = local.vpc_id
+  private_subnet_ids    = local.private_subnet_ids
+  listener_protocol     = "HTTP"
+  solution_stack_name   = data.aws_elastic_beanstalk_solution_stack.docker.name
+  instance_profile_name = var.instance_profile_name
+  service_role_name     = var.service_role_name
+  instance_type         = var.beanstalk_instance_type
+  min_instances         = 1
+  max_instances         = 1
+  secret_arn            = local.secret_arns["config-service"]
+  version_label         = var.config_version_label
+  bundle_bucket         = var.bundle_bucket
+  bundle_key            = var.config_bundle_key
   tags                  = var.tags
 
   allowed_listener_security_groups = {
@@ -136,6 +170,11 @@ module "api" {
       security_group_id = module.catalog.load_balancer_security_group_id
       audience          = "omnisync-catalog"
     }
+    config = {
+      listener_arn      = module.config.https_listener_arn
+      security_group_id = module.config.load_balancer_security_group_id
+      audience          = "omnisync-config"
+    }
   }
 }
 
@@ -154,12 +193,13 @@ resource "aws_vpc_security_group_ingress_rule" "database" {
   description                  = "PostgreSQL from ${each.key}"
 }
 
-# The access node reaches the three private HTTP listeners for administration.
+# The access node reaches the private HTTP listeners for administration.
 resource "aws_vpc_security_group_egress_rule" "session_to_listeners" {
   for_each = {
     keycloak = module.keycloak.load_balancer_security_group_id
     identity = module.identity.load_balancer_security_group_id
     catalog  = module.catalog.load_balancer_security_group_id
+    config   = module.config.load_balancer_security_group_id
   }
 
   security_group_id            = local.session_sg

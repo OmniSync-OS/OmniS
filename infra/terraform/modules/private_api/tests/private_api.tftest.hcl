@@ -204,3 +204,38 @@ run "keycloak_only_until_oidc_discovery_is_ready" {
     error_message = "Service APIs must remain unpublished until the Keycloak OIDC discovery endpoint is ready."
   }
 }
+
+run "config_gets_its_own_routes_and_audience" {
+  command = apply
+
+  variables {
+    services = {
+      identity = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/identity/a/b"
+        security_group_id = "sg-identity"
+        audience          = "omnisync-identity"
+      }
+      catalog = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/catalog/a/b"
+        security_group_id = "sg-catalog"
+        audience          = "omnisync-catalog"
+      }
+      config = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/config/a/b"
+        security_group_id = "sg-config"
+        audience          = "omnisync-config"
+      }
+    }
+    backend_protocol         = "HTTP"
+    use_execute_api_endpoint = true
+  }
+
+  assert {
+    condition = (
+      aws_apigatewayv2_route.service["ANY /api/v1/config/settings"].authorization_type == "JWT" &&
+      aws_apigatewayv2_route.service["ANY /api/v1/config/settings/{proxy+}"].authorization_type == "JWT" &&
+      toset(aws_apigatewayv2_authorizer.jwt["config"].jwt_configuration[0].audience) == toset(["omnisync-config"])
+    )
+    error_message = "Config routes must require a token for the Config audience."
+  }
+}

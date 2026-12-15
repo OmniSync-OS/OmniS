@@ -39,4 +39,8 @@ check('Identity creates a tenant (PostgreSQL + Keycloak)', created.status === 20
 const catalog = await fetch(`${api}/api/v1/catalog/products`, { headers });
 check('Catalog denies a token without a tenant group', catalog.status === 403, `HTTP ${catalog.status}`);
 
+check('Config rejects requests without a token', (await fetch(`${api}/api/v1/config/settings`)).status === 401);
+const config = await fetch(`${api}/api/v1/config/settings`, { headers });
+check('Config denies a token without a tenant group', config.status === 403, `HTTP ${config.status}`);
+
 process.exit(results.every(Boolean) ? 0 : 1);

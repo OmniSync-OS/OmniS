@@ -8,12 +8,6 @@ variable "name_prefix" {
   }
 }
 
-variable "region" {
-  description = "AWS region."
-  type        = string
-  default     = "us-east-1"
-}
-
 variable "deletion_protection" {
   description = "Refuse to delete the table. Disable only to tear the environment down."
   type        = bool

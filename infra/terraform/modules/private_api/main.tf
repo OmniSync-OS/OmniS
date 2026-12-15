@@ -13,12 +13,16 @@ locals {
     "https://${aws_apigatewayv2_api.this.id}.execute-api.${data.aws_region.current.name}.amazonaws.com/realms/${var.keycloak_realm}"
   )
 
-  routes = {
+  all_routes = {
     "ANY /api/v1/tenants"                   = "identity"
     "ANY /api/v1/tenants/{proxy+}"          = "identity"
     "ANY /api/v1/catalog/products"          = "catalog"
     "ANY /api/v1/catalog/products/{proxy+}" = "catalog"
+    "ANY /api/v1/config/settings"           = "config"
+    "ANY /api/v1/config/settings/{proxy+}"  = "config"
   }
+
+  routes = { for key, service in local.all_routes : key => service if contains(keys(var.services), service) }
 
   keycloak_routes = var.identity_provider == null ? [] : [
     "ANY /realms/${var.keycloak_realm}/{proxy+}",

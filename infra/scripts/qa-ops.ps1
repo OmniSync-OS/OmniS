@@ -10,7 +10,7 @@ param(
     [Parameter(Mandatory)]
     [ValidateSet('InitSecrets', 'PublishBundle', 'SetEndpoints', 'BootstrapKeycloak', 'Smoke')]
     [string]$Action,
-    [ValidateSet('identity-service', 'catalog-service')][string]$Service,
+    [ValidateSet('identity-service', 'catalog-service', 'config-service')][string]$Service,
     [string]$Tag,
     [string]$Bucket,
     [switch]$WithE2EClient,
@@ -77,6 +77,7 @@ switch ($Action) {
     'InitSecrets' {
         $identity = Get-SecretMap "$Prefix/identity-service"
         $catalog = Get-SecretMap "$Prefix/catalog-service"
+        $config = Get-SecretMap "$Prefix/config-service"
         $keycloak = Get-SecretMap "$Prefix/keycloak"
         if (-not $identity.Contains('DB_PASSWORD') -or -not $keycloak.Contains('DB_PASSWORD')) {
             throw 'The database credentials are missing; complete the PostgreSQL steps first.'
@@ -105,12 +106,19 @@ switch ($Action) {
             $catalog['MONGODB_ATLAS_URI'] = $uri
         }
 
+        Set-IfMissing $config 'INTERNAL_API_KEY' $internalKey
+        Set-IfMissing $config 'CONFIG_JWT_AUDIENCE' 'omnisync-config'
+        Set-IfMissing $config 'CONFIG_TABLE_NAME' "$Prefix-config"
+        Set-IfMissing $config 'KEYCLOAK_ISSUER_URI' 'https://pending.invalid/realms/omnisync'
+        Set-IfMissing $config 'IDENTITY_SERVICE_BASE_URL' 'http://pending.invalid'
+
         Set-IfMissing $keycloak 'KEYCLOAK_ADMIN_USERNAME' 'kcadmin'
         Set-IfMissing $keycloak 'KEYCLOAK_ADMIN_PASSWORD' (New-RandomSecret)
         Set-IfMissing $keycloak 'QA_PLATFORM_ADMIN_PASSWORD' (New-RandomSecret)
 
         Set-SecretMap "$Prefix/identity-service" $identity
         Set-SecretMap "$Prefix/catalog-service" $catalog
+        Set-SecretMap "$Prefix/config-service" $config
         Set-SecretMap "$Prefix/keycloak" $keycloak
         Write-Output 'Secrets updated (values not shown).'
     }
@@ -154,12 +162,16 @@ switch ($Action) {
         $outputs = Get-StackOutputs
         $identity = Get-SecretMap "$Prefix/identity-service"
         $catalog = Get-SecretMap "$Prefix/catalog-service"
+        $config = Get-SecretMap "$Prefix/config-service"
+        $config['KEYCLOAK_ISSUER_URI'] = $outputs.jwt_issuer.value
+        $config['IDENTITY_SERVICE_BASE_URL'] = $outputs.identity_alb_url.value
         $identity['KEYCLOAK_ISSUER_URI'] = $outputs.jwt_issuer.value
         $identity['KEYCLOAK_SERVER_URL'] = $outputs.keycloak_alb_url.value
         $catalog['KEYCLOAK_ISSUER_URI'] = $outputs.jwt_issuer.value
         $catalog['IDENTITY_SERVICE_BASE_URL'] = $outputs.identity_alb_url.value
         Set-SecretMap "$Prefix/identity-service" $identity
         Set-SecretMap "$Prefix/catalog-service" $catalog
+        Set-SecretMap "$Prefix/config-service" $config
         foreach ($name in $outputs.environment_names.value.PSObject.Properties.Value) {
             Invoke-Aws elasticbeanstalk restart-app-server --region $Region --environment-name $name | Out-Null
             Write-Output "Restart requested for $name."

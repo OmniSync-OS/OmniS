@@ -90,8 +90,11 @@ variable "services" {
   }))
 
   validation {
-    condition     = toset(keys(var.services)) == toset(["identity", "catalog"])
-    error_message = "Configure exactly the identity and catalog services."
+    condition = (
+      length(setsubtract(["identity", "catalog"], keys(var.services))) == 0 &&
+      length(setsubtract(keys(var.services), ["identity", "catalog", "config"])) == 0
+    )
+    error_message = "Configure the identity and catalog services, optionally with config."
   }
 }
 

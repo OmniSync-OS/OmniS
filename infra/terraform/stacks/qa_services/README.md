@@ -1,14 +1,14 @@
 # Stack QA: Keycloak, Identity, Catalog y API pública
 
-Compone los módulos `keycloak_private`, `beanstalk_private` (listener HTTP) y
-`private_api` sobre la red, RDS, nodo de acceso y secretos ya desplegados (lee
+Compone los módulos `keycloak_private`, `beanstalk_private` (listener HTTP),
+`dynamodb_config` y `private_api` sobre la red, RDS, nodo de acceso y secretos ya desplegados (lee
 sus estados locales con `terraform_remote_state`). La entrada es la URL HTTPS de
 API Gateway (`execute-api`); el tramo API Gateway → balanceadores internos viaja
 **sin cifrar dentro de la VPC** hasta que exista el dominio con certificado
 (entonces se cambia a `HTTPS` y se añade el certificado ACM).
 
-Costo aproximado de lo que crea (3 ALB + 3 instancias `t3.small` + VPC link):
-unos 3-4 USD por día mientras exista, además de NAT y RDS ya activos.
+Costo aproximado de lo que crea (4 ALB + 4 instancias `t3.small` + VPC link):
+unos 4-5 USD por día mientras exista, además de NAT y RDS ya activos.
 No contiene credenciales: las lee de Secrets Manager en tiempo de ejecución.
 Los scripts nunca imprimen los valores de los secretos.
 
@@ -16,6 +16,9 @@ Los scripts nunca imprimen los valores de los secretos.
 
 Ejecute desde la raíz del repositorio, con el laboratorio activo y credenciales
 vigentes. Cada `apply` se revisa antes (`plan`) y requiere su confirmación.
+
+Antes, aplique `modules/service_secrets` y `modules/ecr_repositories` (crean el
+secreto y el repositorio de cada servicio) y publique las imágenes en ECR.
 
 1. **Secretos** (pide la cadena de MongoDB Atlas sin mostrarla y genera el resto):
    ```powershell
@@ -26,6 +29,7 @@ vigentes. Cada `apply` se revisa antes (`plan`) y requiere su confirmación.
    ```powershell
    .\infra\scripts\qa-ops.ps1 -Action PublishBundle -Service identity-service -Tag qa-3157155 -Bucket <bucket>
    .\infra\scripts\qa-ops.ps1 -Action PublishBundle -Service catalog-service -Tag qa-edea79c -Bucket <bucket>
+   .\infra\scripts\qa-ops.ps1 -Action PublishBundle -Service config-service -Tag <tag> -Bucket <bucket>
    ```
 3. **Infraestructura**:
    ```powershell
@@ -35,11 +39,16 @@ vigentes. Cada `apply` se revisa antes (`plan`) y requiere su confirmación.
      '-var=identity_bundle_key=bundles/identity-service/qa-3157155.zip' `
      '-var=catalog_bundle_key=bundles/catalog-service/qa-edea79c.zip' `
      '-var=identity_version_label=identity-qa-3157155' '-var=catalog_version_label=catalog-qa-edea79c' `
+     '-var=config_bundle_key=bundles/config-service/<tag>.zip' '-var=config_version_label=config-<tag>' `
      '-out=qa-services.tfplan'
    terraform "-chdir=$s" apply qa-services.tfplan
    ```
    Los entornos arrancan con direcciones provisionales en los secretos; es normal
    que Identity y Catalog rechacen tokens hasta el paso 5.
+   Si el stack **ya se desplegó** y el realm existe, añada al `plan` estas dos
+   variables; sin ellas se borran las rutas protegidas del API:
+   `'-var=enable_jwt_authorizers=true' '-var=keycloak_public_base_url=<api_url>'`
+   (`<api_url>` sale de `terraform "-chdir=$s" output -raw api_url`).
 4. **Atlas**: agregue la IP pública del NAT a la lista de acceso de red de Atlas
    (`aws ec2 describe-nat-gateways --region us-east-1 --query "NatGateways[].NatGatewayAddresses[].PublicIp"`).
 5. **Direcciones reales y reinicio** (emisor público, Keycloak e Identity internos):

@@ -51,6 +51,16 @@ variable "catalog_version_label" {
   type        = string
 }
 
+variable "config_bundle_key" {
+  description = "S3 key of the Config bundle."
+  type        = string
+}
+
+variable "config_version_label" {
+  description = "Unique Elastic Beanstalk version label for Config."
+  type        = string
+}
+
 variable "enable_jwt_authorizers" {
   description = "Enable protected service routes after the Keycloak realm has been bootstrapped."
   type        = bool
