@@ -1,12 +1,14 @@
 import { AppShell, Burger, Button, Group, NavLink, Text } from '@mantine/core';
 import { useDisclosure } from '@mantine/hooks';
-import { IconBox, IconBuilding, IconLogout } from '@tabler/icons-react';
+import { IconBox, IconBuilding, IconLogout, IconPackages, IconSettings } from '@tabler/icons-react';
 import { NavLink as RouterLink, Outlet } from 'react-router-dom';
 import { useAuth } from '../auth/AuthProvider';
 
 const links = [
   { to: '/tenants', label: 'Organizaciones', icon: IconBuilding, roles: ['PLATFORM_ADMIN'] },
   { to: '/products', label: 'Productos', icon: IconBox, roles: [] as string[] }, // any signed-in user
+  { to: '/inventory', label: 'Inventario', icon: IconPackages, roles: [] as string[] },
+  { to: '/config', label: 'Configuración', icon: IconSettings, roles: [] as string[] },
 ];
 
 export function AppLayout() {
