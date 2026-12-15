@@ -31,8 +31,11 @@ PY
 mariadb --defaults-extra-file="$work/client.cnf" --host="$DB_HOST" --port=3306 \
   --ssl-ca="$work/ca.pem" --ssl-verify-server-cert < "$work/grants.sql"
 
-aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "$SERVICE_SECRET_ID" \
-  --query SecretString --output text > "$work/service.json"
+# A brand-new secret has no value yet.
+if ! aws secretsmanager get-secret-value --region "$AWS_REGION" --secret-id "$SERVICE_SECRET_ID" \
+  --query SecretString --output text > "$work/service.json" 2> /dev/null; then
+  echo "{}" > "$work/service.json"
+fi
 python3 - "$work" <<'PY'
 import json, os, sys
 work = sys.argv[1]
