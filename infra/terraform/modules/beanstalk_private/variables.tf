@@ -11,8 +11,8 @@ variable "service_name" {
   description = "Service deployed by this environment."
   type        = string
   validation {
-    condition     = contains(["identity-service", "catalog-service"], var.service_name)
-    error_message = "The service must be identity-service or catalog-service."
+    condition     = contains(["identity-service", "catalog-service", "config-service"], var.service_name)
+    error_message = "The service must be identity-service, catalog-service or config-service."
   }
 }
 

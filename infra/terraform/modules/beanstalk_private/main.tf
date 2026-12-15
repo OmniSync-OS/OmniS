@@ -90,7 +90,7 @@ locals {
     { namespace = "aws:elasticbeanstalk:environment:process:default", name = "Port", value = tostring(local.listener_port) },
     { namespace = "aws:elasticbeanstalk:environment:process:default", name = "HealthCheckPath", value = "/actuator/health" },
     { namespace = "aws:elasticbeanstalk:application:environment", name = "SPRING_PROFILES_ACTIVE", value = "prod" },
-    { namespace = "aws:elasticbeanstalk:application:environment", name = var.service_name == "identity-service" ? "IDENTITY_SECRET_ARN" : "CATALOG_SECRET_ARN", value = var.secret_arn },
+    { namespace = "aws:elasticbeanstalk:application:environment", name = "${upper(split("-", var.service_name)[0])}_SECRET_ARN", value = var.secret_arn },
   ]
 
   https_settings = local.https_mode ? [
