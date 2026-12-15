@@ -43,4 +43,8 @@ check('Config rejects requests without a token', (await fetch(`${api}/api/v1/con
 const config = await fetch(`${api}/api/v1/config/settings`, { headers });
 check('Config denies a token without a tenant group', config.status === 403, `HTTP ${config.status}`);
 
+check('Inventory rejects requests without a token', (await fetch(`${api}/api/v1/inventory/stock`)).status === 401);
+const inventory = await fetch(`${api}/api/v1/inventory/stock`, { headers });
+check('Inventory denies a token without a tenant group', inventory.status === 403, `HTTP ${inventory.status}`);
+
 process.exit(results.every(Boolean) ? 0 : 1);

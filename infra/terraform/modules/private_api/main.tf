@@ -20,6 +20,8 @@ locals {
     "ANY /api/v1/catalog/products/{proxy+}" = "catalog"
     "ANY /api/v1/config/settings"           = "config"
     "ANY /api/v1/config/settings/{proxy+}"  = "config"
+    "ANY /api/v1/inventory/stock"           = "inventory"
+    "ANY /api/v1/inventory/stock/{proxy+}"  = "inventory"
   }
 
   routes = { for key, service in local.all_routes : key => service if contains(keys(var.services), service) }
