@@ -90,6 +90,12 @@ resource "aws_instance" "keycloak" {
   tags = merge(var.tags, {
     Name = "${var.name_prefix}-keycloak"
   })
+
+  # The AMI comes from the "latest" SSM parameter; a new release must not
+  # replace a running Keycloak host. Change user_data to force a rebuild.
+  lifecycle {
+    ignore_changes = [ami]
+  }
 }
 
 resource "aws_lb" "keycloak" {
