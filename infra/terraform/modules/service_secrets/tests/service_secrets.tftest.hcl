@@ -10,7 +10,7 @@ run "creates_separate_secret_metadata_without_values" {
 
   assert {
     condition = (
-      toset(keys(aws_secretsmanager_secret.service)) == toset(["identity-service", "catalog-service", "config-service", "keycloak"]) &&
+      toset(keys(aws_secretsmanager_secret.service)) == toset(["identity-service", "catalog-service", "config-service", "inventory-service", "keycloak"]) &&
       alltrue([
         for service, secret in aws_secretsmanager_secret.service :
         secret.name == "omnisync-qa/${service}" &&

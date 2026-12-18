@@ -1,5 +1,7 @@
+# Infraestructura local de desarrollo (solo para tu máquina; no es QA ni main).
+# Los puertos y credenciales coinciden con application.yaml de cada servicio.
 services:
-  # 1. El Servicio de Base de Datos
+  # Catalog (puerto 8084)
   mongodb:
     image: mongo:7.0.4
     container_name: mongodb
@@ -10,31 +12,43 @@ services:
       - MONGO_INITDB_ROOT_USERNAME=root
       - MONGO_INITDB_ROOT_PASSWORD=password
     volumes:
-      - mongo_data:/data/db  # <--- ¡Aquí salvamos los datos!
+      - mongo_data:/data/db
 
+  # Identity (puerto 8083)
+  identity-db:
+    image: postgres:16-alpine
+    container_name: identity-db
+    ports:
+      - "5435:5432"
+    environment:
+      POSTGRES_USER: identity
+      POSTGRES_PASSWORD: identity
+      POSTGRES_DB: identity_db
+    volumes:
+      - identity_data:/var/lib/postgresql/data
+
+  # Inventory (puerto 8086)
   inventory-db:
-    image: mysql:8
+    image: mariadb:11
     container_name: inventory-db
     ports:
       - "3306:3306"
     environment:
-      MYSQL_ROOT_PASSWORD: root
-      MYSQL_DATABASE: inventory-db
+      MARIADB_ROOT_PASSWORD: root
+      MARIADB_DATABASE: inventory_db
+      MARIADB_USER: inventory
+      MARIADB_PASSWORD: inventory
     volumes:
       - inventory_data:/var/lib/mysql
 
-  order-db:
-    image: postgres:16-alpine
-    container_name: order-db
+  # Config (puerto 8085): DynamoDB local, la tabla la crea el servicio
+  dynamodb-local:
+    image: amazon/dynamodb-local:latest
+    container_name: dynamodb-local
     ports:
-      - "5433:5432"
-    environment:
-      POSTGRES_USER: admin
-      POSTGRES_PASSWORD: admin
-      POSTGRES_DB: order-db
-    volumes:
-      - order_data:/var/lib/postgresql/data
+      - "8000:8000"
 
+  # Keycloak (realm omnisync)
   keycloak-db:
     image: postgres:16-alpine
     container_name: keycloak-db
@@ -47,60 +61,34 @@ services:
     volumes:
       - keycloak_data:/var/lib/postgresql/data
 
-  # 2. Keycloak Service
   keycloak:
     image: quay.io/keycloak/keycloak:24.0.1
     container_name: keycloak
-    command: start-dev # Modo desarrollo (rápido y sin HTTPS obligatorio)
+    command: start-dev # modo desarrollo: sin HTTPS obligatorio
     environment:
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://keycloak-db:5432/keycloak-db
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: password
-      # Credenciales del Super Admin (Para entrar a la consola ya mismo)
       KEYCLOAK_ADMIN: admin
       KEYCLOAK_ADMIN_PASSWORD: admin
     ports:
       - "8080:8080"
     depends_on:
       - keycloak-db
-  rabbitmq:
-    image: rabbitmq:4.2-management
-    container_name: rabbitmq
-    ports:
-      - "5672:5672"   # Puerto para comunicación entre microservicios
-      - "15672:15672" # Puerto para la consola de gestión web
-    environment:
-      RABBITMQ_DEFAULT_USER: guest
-      RABBITMQ_DEFAULT_PASS: guest
-    volumes:
-      - rabbitmq_data:/var/lib/rabbitmq # <--- ¡La persistencia!
 
+  # Observabilidad (Grafana en 3001 para no chocar con la web en 3000)
   grafana-lgtm:
     image: 'grafana/otel-lgtm:latest'
     ports:
-      - '3000:3000'
+      - '3001:3000'
       - '4317:4317'
       - '4318:4318'
     environment:
       - OTEL_METRIC_EXPORT_INTERVAL=5000
 
 volumes:
-  mongo_data:             # Declaramos el volumen persistente
+  mongo_data:
+  identity_data:
   inventory_data:
-  order_data:
   keycloak_data:
-  rabbitmq_data:
-
-  # 2. Nuestra Aplicación (Product Service)
-    #product-service:
-    #build: .              # Usa el Dockerfile de la carpeta actual
-    #container_name: product-service
-    #ports:
-    # - "8080:8080"
-    #environment:
-      # Sobrescribimos la config de Spring para usar Docker
-      # Check: usamos 'mongodb' en lugar de 'localhost'
-    # - SPRING_DATA_MONGODB_URI=mongodb://root:password@mongodb:27017/product-db?authSource=admin
-    #depends_on:
-  # - mongodb           # Espera a que la BD arranque primero
