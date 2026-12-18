@@ -16,7 +16,7 @@ node .\infra\beanstalk\create-dockerrun.mjs identity-service '<cuenta>.dkr.ecr.u
 
 La URI debe ser la devuelta por ECR, con el digest completo de 64 caracteres;
 los marcadores del ejemplo no son valores válidos. Para Catalog usar
-`catalog-service` (o `config-service`) tanto como argumento como al final del nombre del
+`catalog-service` (o `config-service`, `inventory-service`) tanto como argumento como al final del nombre del
 repositorio. El formato del repositorio corresponde al módulo
 `infra/terraform/modules/ecr_repositories`.
 
