@@ -4,7 +4,7 @@ spring:
   config:
     import: "aws-secretsmanager:${IDENTITY_SECRET_ARN}"
   datasource:
-    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/identity_db
+    url: jdbc:postgresql://${DB_HOST}:${DB_PORT:5432}/identity_db?sslmode=verify-full&sslrootcert=/app/certs/rds-global-bundle.pem
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
   jpa:

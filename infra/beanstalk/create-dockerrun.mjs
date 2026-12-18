@@ -5,15 +5,17 @@ import { fileURLToPath } from 'node:url';
 const ports = {
     'identity-service': 8083,
     'catalog-service': 8084,
+    'config-service': 8085,
 };
 
 function main(args) {
-    if (args.length !== 3 || !Object.hasOwn(ports, args[0])) {
-        throw new Error('Usage: node create-dockerrun.mjs <identity-service|catalog-service> <ECR-image-digest> <output-directory>');
+    const withPlatform = args[3] !== '--no-platform';
+    if (![3, 4].includes(args.length) || (args.length === 4 && withPlatform) || !Object.hasOwn(ports, args[0])) {
+        throw new Error('Usage: node create-dockerrun.mjs <identity-service|catalog-service|config-service> <ECR-image-digest> <output-directory> [--no-platform]');
     }
 
     const [service, image, outputDirectory] = args;
-    const match = /^([0-9]{12})\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com\/([a-z0-9]+(?:[._-][a-z0-9]+)*)\/(identity-service|catalog-service)@sha256:([a-f0-9]{64})$/.exec(image);
+    const match = /^([0-9]{12})\.dkr\.ecr\.([a-z0-9-]+)\.amazonaws\.com\/([a-z0-9]+(?:[._-][a-z0-9]+)*)\/(identity-service|catalog-service|config-service)@sha256:([a-f0-9]{64})$/.exec(image);
     if (!match || match[4] !== service || match[3].length > 230) {
         throw new Error('Image must be a private ECR URI for the selected service, pinned to a SHA-256 digest.');
     }
@@ -28,11 +30,13 @@ function main(args) {
     };
     const output = join(outputDirectory, 'Dockerrun.aws.json');
     writeFileSync(output, `${JSON.stringify(dockerrun, null, 2)}\n`, { encoding: 'utf8', flag: 'wx' });
-    cpSync(fileURLToPath(new URL('./platform', import.meta.url)), join(outputDirectory, '.platform'), {
-        recursive: true,
-        errorOnExist: true,
-        force: false,
-    });
+    if (withPlatform) {
+        cpSync(fileURLToPath(new URL('./platform', import.meta.url)), join(outputDirectory, '.platform'), {
+            recursive: true,
+            errorOnExist: true,
+            force: false,
+        });
+    }
     console.log(`Created ${output}`);
 }
 

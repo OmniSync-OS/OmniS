@@ -71,6 +71,15 @@ Como mínimo, Identity necesita `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`,
 `IDENTITY_SERVICE_BASE_URL` e `INTERNAL_API_KEY`. La clave interna debe
 coincidir en ambos secretos.
 
+En `prod`, Identity exige TLS con `sslmode=verify-full`: `DB_HOST` debe ser el
+endpoint de RDS, no una IP ni un alias. La imagen incluye el paquete global de
+CA de RDS descargado desde AWS y verificado por SHA-256 durante su construcción.
+Antes de una rotación de CA, actualice el checksum y reconstruya y pruebe la
+imagen. El perfil requiere ese archivo de certificados incluso si el JAR se
+ejecuta fuera de Docker.
+
 La prueba `e2e/secrets-manager/secret-loading.test.mjs` inicia ambos servicios
 en perfil `prod` contra un servidor local que simula Secrets Manager y bases
-de prueba PostgreSQL y MongoDB reales. No verifica permisos IAM ni AWS real.
+de prueba PostgreSQL y MongoDB reales. PostgreSQL de prueba no usa TLS: se
+verifica primero que Identity lo rechaza y luego se sobrescribe la URL solo
+para probar la carga de secretos. No verifica permisos IAM ni AWS real.

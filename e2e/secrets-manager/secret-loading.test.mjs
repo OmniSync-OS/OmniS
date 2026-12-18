@@ -96,6 +96,26 @@ for (const service of Object.keys(secrets)) {
             [service === 'identity-service' ? 'IDENTITY_SECRET_ARN' : 'CATALOG_SECRET_ARN']: arn,
         });
 
+        if (service === 'identity-service') {
+            const tlsChild = spawn('java', ['-Duser.language=en', '-Duser.country=US', '-jar', bootJar(service), `--server.port=${servicePort}`], { env });
+            let tlsOutput = '';
+            tlsChild.stdout.on('data', data => { tlsOutput += data; });
+            tlsChild.stderr.on('data', data => { tlsOutput += data; });
+            const exitCode = await new Promise((resolve, reject) => {
+                const timeout = setTimeout(() => {
+                    tlsChild.kill();
+                    reject(new Error(`Identity did not reject plaintext PostgreSQL:\n${tlsOutput}`));
+                }, 60000);
+                tlsChild.once('error', error => { clearTimeout(timeout); reject(error); });
+                tlsChild.once('close', code => { clearTimeout(timeout); resolve(code); });
+            });
+            assert.notEqual(exitCode, 0, 'Identity must reject a PostgreSQL server without TLS');
+            assert.match(tlsOutput, /server does not support SSL/i);
+            assert.deepEqual(requests, [arn]);
+            requests.length = 0;
+            env.SPRING_DATASOURCE_URL = `jdbc:postgresql://${secrets[service].DB_HOST}:${secrets[service].DB_PORT}/identity_db`;
+        }
+
         let output = '';
         child = spawn('java', ['-jar', bootJar(service), `--server.port=${servicePort}`], { env });
         child.on('error', error => { output += error.message; });

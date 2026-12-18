@@ -1,7 +1,7 @@
 mock_provider "aws" {
   mock_resource "aws_elastic_beanstalk_environment" {
     defaults = {
-      load_balancers = ["example-alb"]
+      load_balancers = ["arn:aws:elasticloadbalancing:us-east-1:123456789012:loadbalancer/app/example-alb/0123456789abcdef"]
     }
   }
 }
@@ -97,6 +97,22 @@ run "catalog_receives_its_own_secret_arn" {
   }
 }
 
+run "config_receives_its_own_secret_arn" {
+  command = plan
+
+  variables {
+    service_name = "config-service"
+  }
+
+  assert {
+    condition = anytrue([
+      for setting in aws_elastic_beanstalk_environment.service.setting :
+      setting.name == "CONFIG_SECRET_ARN" && setting.value == var.secret_arn
+    ])
+    error_message = "Config must receive CONFIG_SECRET_ARN."
+  }
+}
+
 run "listener_denies_unconfigured_sources" {
   command = plan
 
@@ -150,5 +166,32 @@ run "composes_private_demo_with_catalog_to_identity_access" {
       output.catalog_listener_sources.demo == "sg-demo"
     )
     error_message = "The demo node must reach both listeners, and only Catalog must additionally reach Identity."
+  }
+}
+
+run "http_listener_for_qa_without_a_certificate" {
+  command = apply
+
+  variables {
+    listener_protocol        = "HTTP"
+    listener_certificate_arn = null
+  }
+
+  assert {
+    condition = alltrue([
+      for setting in [
+        { namespace = "aws:elbv2:listener:default", name = "ListenerEnabled", value = "true" },
+        { namespace = "aws:elbv2:listener:443", name = "ListenerEnabled", value = "false" },
+        { namespace = "aws:elasticbeanstalk:environment:process:default", name = "Protocol", value = "HTTP" },
+        { namespace = "aws:elasticbeanstalk:environment:process:default", name = "Port", value = "80" },
+      ] :
+      anytrue([
+        for configured in aws_elastic_beanstalk_environment.service.setting :
+        configured.namespace == setting.namespace && configured.name == setting.name && configured.value == setting.value
+      ])
+      ]) && alltrue([
+      for configured in aws_elastic_beanstalk_environment.service.setting : configured.name != "SSLCertificateArns"
+    ]) && aws_vpc_security_group_ingress_rule.listener["api"].from_port == 80
+    error_message = "The QA HTTP mode must use the default listener on port 80 and no certificate."
   }
 }

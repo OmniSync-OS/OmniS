@@ -1,0 +1,31 @@
+# Activated on Elastic Beanstalk via SPRING_PROFILES_ACTIVE=prod.
+spring:
+  config:
+    import: "aws-secretsmanager:${INVENTORY_SECRET_ARN}"
+  datasource:
+    url: jdbc:mariadb://${DB_HOST}:${DB_PORT:3306}/inventory_db?sslMode=verify-full&serverSslCert=/app/certs/rds-global-bundle.pem
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${KEYCLOAK_ISSUER_URI}
+          audiences: ${INVENTORY_JWT_AUDIENCE}
+  cloud:
+    aws:
+      secretsmanager:
+        enabled: true
+      region:
+        static: ${AWS_REGION:us-east-1}
+
+omnisync:
+  identity-service:
+    base-url: ${IDENTITY_SERVICE_BASE_URL}
+    internal-api-key: ${INTERNAL_API_KEY}
+
+management:
+  otlp:
+    metrics:
+      export:
+        url: ${OTEL_METRICS_ENDPOINT:http://localhost:4318/v1/metrics}

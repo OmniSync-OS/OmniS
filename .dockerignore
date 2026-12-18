@@ -10,6 +10,10 @@
 !apps/identity-service/**
 !apps/catalog-service/
 !apps/catalog-service/**
+!apps/config-service/
+!apps/config-service/**
+!apps/inventory-service/
+!apps/inventory-service/**
 **/build/
 **/.gradle/
 **/.env

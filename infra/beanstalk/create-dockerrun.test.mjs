@@ -15,7 +15,7 @@ test('creates a digest-pinned Dockerrun file with the service port', t => {
     const directory = mkdtempSync(join(tmpdir(), 'omnisync-dockerrun-'));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
 
-    for (const [service, port] of [['identity-service', 8083], ['catalog-service', 8084]]) {
+    for (const [service, port] of [['identity-service', 8083], ['catalog-service', 8084], ['config-service', 8085]]) {
         const destination = join(directory, service);
         mkdirSync(destination);
         const result = run(service, image(service), destination);
@@ -92,4 +92,15 @@ test('refuses to overwrite an existing deployment file', t => {
     const result = run('identity-service', image('identity-service'), directory);
     assert.notEqual(result.status, 0);
     assert.equal(readFileSync(output, 'utf8'), 'existing content');
+});
+
+test('--no-platform creates only the Dockerrun file for the HTTP QA listener', t => {
+    const directory = mkdtempSync(join(tmpdir(), 'omnisync-dockerrun-'));
+    t.after(() => rmSync(directory, { recursive: true, force: true }));
+
+    const result = run('identity-service', image('identity-service'), directory, '--no-platform');
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(existsSync(join(directory, 'Dockerrun.aws.json')));
+    assert.ok(!existsSync(join(directory, '.platform')));
+    assert.notEqual(run('identity-service', image('identity-service'), directory, '--other').status, 0);
 });

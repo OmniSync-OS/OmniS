@@ -1,0 +1,25 @@
+name: Keycloak HTTPS proxy
+
+on:
+  push:
+    branches: [main, QA]
+    paths:
+      - 'infra/keycloak-proxy/**'
+      - '.github/workflows/keycloak-proxy.yml'
+  pull_request:
+    branches: [main, QA]
+    paths:
+      - 'infra/keycloak-proxy/**'
+      - '.github/workflows/keycloak-proxy.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '22' }
+      - run: node --test infra/keycloak-proxy/handler.test.mjs

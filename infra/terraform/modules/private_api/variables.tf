@@ -21,35 +21,80 @@ variable "private_subnet_ids" {
 variable "api_domain" {
   description = "Custom HTTPS domain for the public API, without a scheme or path."
   type        = string
+  default     = null
 }
 
 variable "api_certificate_arn" {
   description = "ARN of an ACM certificate in the same region covering the API domain."
   type        = string
+  default     = null
+}
+
+variable "use_execute_api_endpoint" {
+  description = "Temporarily use the public AWS-managed HTTPS endpoint instead of a custom domain."
+  type        = bool
+  default     = false
 }
 
 variable "jwt_issuer" {
-  description = "Publicly reachable HTTPS Keycloak issuer URL."
+  description = "Publicly reachable HTTPS Keycloak issuer URL; when null, the URL of this API plus /realms/<realm> is used."
   type        = string
+  default     = null
 
   validation {
-    condition     = startswith(var.jwt_issuer, "https://")
+    condition     = var.jwt_issuer == null || startswith(var.jwt_issuer, "https://")
     error_message = "The JWT issuer must use HTTPS."
   }
 }
 
+variable "enable_jwt_authorizers" {
+  description = "Create JWT authorizers and service routes only after the issuer discovery endpoint exists."
+  type        = bool
+  default     = true
+}
+
+variable "keycloak_realm" {
+  description = "Keycloak realm published through this API when identity_provider is set."
+  type        = string
+  default     = "omnisync"
+}
+
+variable "backend_protocol" {
+  description = "HTTPS (default, verified TLS) or HTTP. HTTP is only for QA inside the private VPC until a domain certificate exists."
+  type        = string
+  default     = "HTTPS"
+
+  validation {
+    condition     = contains(["HTTP", "HTTPS"], var.backend_protocol)
+    error_message = "backend_protocol must be HTTP or HTTPS."
+  }
+}
+
+variable "identity_provider" {
+  description = "Optional private Keycloak listener published under the realm and resources paths only."
+  type = object({
+    listener_arn      = string
+    security_group_id = string
+    tls_server_name   = optional(string)
+  })
+  default = null
+}
+
 variable "services" {
-  description = "Private TLS listener, load balancer security group, TLS name and JWT audience for each service."
+  description = "Private listener, load balancer security group, optional TLS name and JWT audience for each service."
   type = map(object({
     listener_arn      = string
     security_group_id = string
-    tls_server_name   = string
+    tls_server_name   = optional(string)
     audience          = string
   }))
 
   validation {
-    condition     = toset(keys(var.services)) == toset(["identity", "catalog"])
-    error_message = "Configure exactly the identity and catalog services."
+    condition = (
+      length(setsubtract(["identity", "catalog"], keys(var.services))) == 0 &&
+      length(setsubtract(keys(var.services), ["identity", "catalog", "config"])) == 0
+    )
+    error_message = "Configure the identity and catalog services, optionally with config."
   }
 }
 

@@ -6,6 +6,8 @@ COPY gradlew gradlew.bat build.gradle settings.gradle ./
 COPY gradle ./gradle
 COPY apps/catalog-service/build.gradle apps/catalog-service/build.gradle
 COPY apps/identity-service/build.gradle apps/identity-service/build.gradle
+COPY apps/config-service/build.gradle apps/config-service/build.gradle
+COPY apps/inventory-service/build.gradle apps/inventory-service/build.gradle
 
 RUN ./gradlew :apps:catalog-service:dependencies --no-daemon
 

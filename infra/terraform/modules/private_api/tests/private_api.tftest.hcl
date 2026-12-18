@@ -86,3 +86,156 @@ run "rejects_http_issuer" {
 
   expect_failures = [var.jwt_issuer]
 }
+
+run "temporary_aws_endpoint_keeps_private_jwt_integrations" {
+  command = apply
+
+  variables {
+    use_execute_api_endpoint = true
+    api_domain               = null
+    api_certificate_arn      = null
+  }
+
+  assert {
+    condition = (
+      !aws_apigatewayv2_api.this.disable_execute_api_endpoint &&
+      length(aws_apigatewayv2_domain_name.this) == 0 &&
+      length(aws_apigatewayv2_api_mapping.this) == 0 &&
+      output.api_url == aws_apigatewayv2_api.this.api_endpoint &&
+      output.regional_domain_name == null &&
+      output.regional_hosted_zone_id == null &&
+      alltrue([for route in aws_apigatewayv2_route.service : route.authorization_type == "JWT"]) &&
+      alltrue([for integration in aws_apigatewayv2_integration.service : integration.connection_type == "VPC_LINK" && length(integration.tls_config) == 1])
+    )
+    error_message = "The AWS endpoint must retain JWT authorization and TLS private integrations without creating a custom domain."
+  }
+}
+
+run "custom_domain_requires_certificate" {
+  command = plan
+
+  variables {
+    api_certificate_arn = ""
+  }
+
+  expect_failures = [aws_apigatewayv2_api.this]
+}
+
+run "custom_domain_accepts_certificate_computed_during_apply" {
+  command = plan
+
+  module {
+    source = "./tests/fixtures/computed_certificate"
+  }
+
+  assert {
+    condition     = output.api_url == "https://api.example.test"
+    error_message = "A certificate ARN computed during apply must not prevent planning the custom domain."
+  }
+}
+
+run "http_backend_publishes_keycloak_and_derives_the_issuer" {
+  command = apply
+
+  variables {
+    api_domain               = null
+    api_certificate_arn      = null
+    use_execute_api_endpoint = true
+    jwt_issuer               = null
+    backend_protocol         = "HTTP"
+    identity_provider = {
+      listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/keycloak/a/b"
+      security_group_id = "sg-keycloak"
+    }
+    services = {
+      identity = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/identity/a/b"
+        security_group_id = "sg-identity"
+        audience          = "omnisync-identity"
+      }
+      catalog = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/catalog/a/b"
+        security_group_id = "sg-catalog"
+        audience          = "omnisync-catalog"
+      }
+    }
+  }
+
+  assert {
+    condition = (
+      toset(keys(aws_apigatewayv2_route.identity_provider)) == toset(["ANY /realms/omnisync/{proxy+}", "ANY /resources/{proxy+}"]) &&
+      alltrue([for route in aws_apigatewayv2_route.identity_provider : route.authorization_type == "NONE"]) &&
+      length(aws_vpc_security_group_egress_rule.to_identity_provider) == 1 &&
+      alltrue([for rule in aws_vpc_security_group_egress_rule.to_service : rule.from_port == 80 && rule.to_port == 80]) &&
+      alltrue([for integration in aws_apigatewayv2_integration.service : length(integration.tls_config) == 0]) &&
+      alltrue([
+        for parameter in keys(aws_apigatewayv2_integration.identity_provider[0].request_parameters) :
+        !startswith(lower(parameter), "overwrite:header.x-forwarded-")
+      ]) &&
+      endswith(local.jwt_issuer, "/realms/omnisync") &&
+      startswith(local.jwt_issuer, "https://")
+    )
+    error_message = "The HTTP backend must expose only the Keycloak realm and resource paths and derive an HTTPS issuer."
+  }
+}
+
+run "keycloak_only_until_oidc_discovery_is_ready" {
+  command = apply
+
+  variables {
+    api_domain               = null
+    api_certificate_arn      = null
+    use_execute_api_endpoint = true
+    jwt_issuer               = null
+    backend_protocol         = "HTTP"
+    enable_jwt_authorizers   = false
+    identity_provider = {
+      listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/keycloak/a/b"
+      security_group_id = "sg-keycloak"
+    }
+  }
+
+  assert {
+    condition = (
+      length(aws_apigatewayv2_authorizer.jwt) == 0 &&
+      length(aws_apigatewayv2_route.service) == 0 &&
+      length(aws_apigatewayv2_route.identity_provider) == 2
+    )
+    error_message = "Service APIs must remain unpublished until the Keycloak OIDC discovery endpoint is ready."
+  }
+}
+
+run "config_gets_its_own_routes_and_audience" {
+  command = apply
+
+  variables {
+    services = {
+      identity = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/identity/a/b"
+        security_group_id = "sg-identity"
+        audience          = "omnisync-identity"
+      }
+      catalog = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/catalog/a/b"
+        security_group_id = "sg-catalog"
+        audience          = "omnisync-catalog"
+      }
+      config = {
+        listener_arn      = "arn:aws:elasticloadbalancing:us-east-1:123456789012:listener/app/config/a/b"
+        security_group_id = "sg-config"
+        audience          = "omnisync-config"
+      }
+    }
+    backend_protocol         = "HTTP"
+    use_execute_api_endpoint = true
+  }
+
+  assert {
+    condition = (
+      aws_apigatewayv2_route.service["ANY /api/v1/config/settings"].authorization_type == "JWT" &&
+      aws_apigatewayv2_route.service["ANY /api/v1/config/settings/{proxy+}"].authorization_type == "JWT" &&
+      toset(aws_apigatewayv2_authorizer.jwt["config"].jwt_configuration[0].audience) == toset(["omnisync-config"])
+    )
+    error_message = "Config routes must require a token for the Config audience."
+  }
+}
