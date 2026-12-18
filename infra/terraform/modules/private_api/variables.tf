@@ -92,9 +92,9 @@ variable "services" {
   validation {
     condition = (
       length(setsubtract(["identity", "catalog"], keys(var.services))) == 0 &&
-      length(setsubtract(keys(var.services), ["identity", "catalog", "config"])) == 0
+      length(setsubtract(keys(var.services), ["identity", "catalog", "config", "inventory"])) == 0
     )
-    error_message = "Configure the identity and catalog services, optionally with config."
+    error_message = "Configure the identity and catalog services, optionally with config and inventory."
   }
 }
 
