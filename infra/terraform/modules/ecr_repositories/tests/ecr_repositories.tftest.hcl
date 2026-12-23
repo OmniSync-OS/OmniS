@@ -9,8 +9,8 @@ run "private_repositories_are_versioned_and_scanned" {
   command = apply
 
   assert {
-    condition     = toset(keys(aws_ecr_repository.service)) == toset(["identity-service", "catalog-service", "config-service"])
-    error_message = "Create exactly one repository for each of the three services."
+    condition     = toset(keys(aws_ecr_repository.service)) == toset(["identity-service", "catalog-service", "config-service", "inventory-service"])
+    error_message = "Create exactly one repository for each of the four services."
   }
 
   assert {
