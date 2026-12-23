@@ -8,9 +8,9 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidateSet('InitSecrets', 'PublishBundle', 'SetEndpoints', 'BootstrapKeycloak', 'Smoke')]
+    [ValidateSet('InitSecrets', 'BootstrapInventoryDb', 'PublishBundle', 'SetEndpoints', 'BootstrapKeycloak', 'Smoke')]
     [string]$Action,
-    [ValidateSet('identity-service', 'catalog-service', 'config-service')][string]$Service,
+    [ValidateSet('identity-service', 'catalog-service', 'config-service', 'inventory-service')][string]$Service,
     [string]$Tag,
     [string]$Bucket,
     [switch]$WithE2EClient,
@@ -78,6 +78,7 @@ switch ($Action) {
         $identity = Get-SecretMap "$Prefix/identity-service"
         $catalog = Get-SecretMap "$Prefix/catalog-service"
         $config = Get-SecretMap "$Prefix/config-service"
+        $inventory = Get-SecretMap "$Prefix/inventory-service"
         $keycloak = Get-SecretMap "$Prefix/keycloak"
         if (-not $identity.Contains('DB_PASSWORD') -or -not $keycloak.Contains('DB_PASSWORD')) {
             throw 'The database credentials are missing; complete the PostgreSQL steps first.'
@@ -112,6 +113,11 @@ switch ($Action) {
         Set-IfMissing $config 'KEYCLOAK_ISSUER_URI' 'https://pending.invalid/realms/omnisync'
         Set-IfMissing $config 'IDENTITY_SERVICE_BASE_URL' 'http://pending.invalid'
 
+        Set-IfMissing $inventory 'INTERNAL_API_KEY' $internalKey
+        Set-IfMissing $inventory 'INVENTORY_JWT_AUDIENCE' 'omnisync-inventory'
+        Set-IfMissing $inventory 'KEYCLOAK_ISSUER_URI' 'https://pending.invalid/realms/omnisync'
+        Set-IfMissing $inventory 'IDENTITY_SERVICE_BASE_URL' 'http://pending.invalid'
+
         Set-IfMissing $keycloak 'KEYCLOAK_ADMIN_USERNAME' 'kcadmin'
         Set-IfMissing $keycloak 'KEYCLOAK_ADMIN_PASSWORD' (New-RandomSecret)
         Set-IfMissing $keycloak 'QA_PLATFORM_ADMIN_PASSWORD' (New-RandomSecret)
@@ -119,8 +125,35 @@ switch ($Action) {
         Set-SecretMap "$Prefix/identity-service" $identity
         Set-SecretMap "$Prefix/catalog-service" $catalog
         Set-SecretMap "$Prefix/config-service" $config
+        Set-SecretMap "$Prefix/inventory-service" $inventory
         Set-SecretMap "$Prefix/keycloak" $keycloak
         Write-Output 'Secrets updated (values not shown).'
+    }
+
+    'BootstrapInventoryDb' {
+        $database = Join-Path $root 'infra\terraform\modules\mariadb_private'
+        $address = & terraform "-chdir=$database" output -raw address
+        $masterArn = & terraform "-chdir=$database" output -raw master_secret_arn
+        $node = & terraform "-chdir=$(Join-Path $root 'infra\terraform\modules\session_access')" output -raw instance_id
+        if ($LASTEXITCODE -ne 0 -or $node -notmatch '^i-[a-f0-9]+$' -or -not $address -or -not $masterArn) {
+            throw 'Could not read the MariaDB or access node outputs.'
+        }
+        $body = (Get-Content -Raw (Join-Path $root 'infra\scripts\inventory-db-bootstrap.sh')) -replace "`r", ''
+        $exports = "export AWS_REGION=$Region DB_HOST=$address MASTER_SECRET_ARN=$masterArn SERVICE_SECRET_ID=$Prefix/inventory-service"
+        $file = Join-Path $env:TEMP ("omnisync-ssm-" + [guid]::NewGuid().ToString('N') + '.json')
+        try {
+            [IO.File]::WriteAllText($file, (@{ commands = @($exports, $body) } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+            $id = Invoke-Aws ssm send-command --region $Region --instance-ids $node --document-name AWS-RunShellScript --parameters "file://$file" --query Command.CommandId --output text
+        } finally {
+            Remove-Item -LiteralPath $file -Force -ErrorAction SilentlyContinue
+        }
+        $status = 'InProgress'
+        for ($i = 0; $i -lt 60 -and $status -in 'Pending', 'InProgress', 'Delayed'; $i++) {
+            Start-Sleep -Seconds 5
+            $status = Invoke-Aws ssm get-command-invocation --region $Region --command-id $id --instance-id $node --query Status --output text
+        }
+        Invoke-Aws ssm get-command-invocation --region $Region --command-id $id --instance-id $node --query '[StandardOutputContent,StandardErrorContent]' --output text
+        if ($status -ne 'Success') { throw "Inventory database bootstrap finished with status $status." }
     }
 
     'PublishBundle' {
@@ -162,6 +195,9 @@ switch ($Action) {
         $outputs = Get-StackOutputs
         $identity = Get-SecretMap "$Prefix/identity-service"
         $catalog = Get-SecretMap "$Prefix/catalog-service"
+        $inventory = Get-SecretMap "$Prefix/inventory-service"
+        $inventory['KEYCLOAK_ISSUER_URI'] = $outputs.jwt_issuer.value
+        $inventory['IDENTITY_SERVICE_BASE_URL'] = $outputs.identity_alb_url.value
         $config = Get-SecretMap "$Prefix/config-service"
         $config['KEYCLOAK_ISSUER_URI'] = $outputs.jwt_issuer.value
         $config['IDENTITY_SERVICE_BASE_URL'] = $outputs.identity_alb_url.value
@@ -172,6 +208,7 @@ switch ($Action) {
         Set-SecretMap "$Prefix/identity-service" $identity
         Set-SecretMap "$Prefix/catalog-service" $catalog
         Set-SecretMap "$Prefix/config-service" $config
+        Set-SecretMap "$Prefix/inventory-service" $inventory
         foreach ($name in $outputs.environment_names.value.PSObject.Properties.Value) {
             Invoke-Aws elasticbeanstalk restart-app-server --region $Region --environment-name $name | Out-Null
             Write-Output "Restart requested for $name."

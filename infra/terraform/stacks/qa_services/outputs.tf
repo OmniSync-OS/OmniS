@@ -28,8 +28,9 @@ output "keycloak_instance_id" {
 
 output "environment_names" {
   value = {
-    identity = "${var.name_prefix}-identity-service-env"
-    catalog  = "${var.name_prefix}-catalog-service-env"
-    config   = "${var.name_prefix}-config-service-env"
+    identity  = "${var.name_prefix}-identity-service-env"
+    catalog   = "${var.name_prefix}-catalog-service-env"
+    config    = "${var.name_prefix}-config-service-env"
+    inventory = "${var.name_prefix}-inventory-service-env"
   }
 }
