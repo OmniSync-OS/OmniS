@@ -14,6 +14,8 @@
 !apps/config-service/**
 !apps/inventory-service/
 !apps/inventory-service/**
+!apps/order-service/
+!apps/order-service/**
 **/build/
 **/.gradle/
 **/.env
