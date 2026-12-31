@@ -30,6 +30,7 @@ class CustomerOrderTest {
     @Test
     void onlyAPendingOrderCanChangeState() {
         CustomerOrder order = order();
+        order.startConfirmation(now);
         order.confirm(now.plusSeconds(1));
 
         assertThatThrownBy(() -> order.cancel(now)).isInstanceOf(IllegalStateException.class);

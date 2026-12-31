@@ -1,6 +1,7 @@
 package com.omnisync.order_service.controller;
 
 import com.omnisync.order_service.config.SecurityConfig;
+import com.omnisync.order_service.service.OrderConfirmationService;
 import com.omnisync.order_service.service.OrderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +31,9 @@ class OrderSecurityTest {
 
     @MockBean
     private OrderService orderService;
+
+    @MockBean
+    private OrderConfirmationService confirmationService;
 
     @MockBean
     private JwtDecoder jwtDecoder;

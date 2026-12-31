@@ -20,6 +20,8 @@ spring:
         static: ${AWS_REGION:us-east-1}
 
 omnisync:
+  inventory-service:
+    base-url: ${INVENTORY_SERVICE_BASE_URL}
   identity-service:
     base-url: ${IDENTITY_SERVICE_BASE_URL}
     internal-api-key: ${INTERNAL_API_KEY}

@@ -76,20 +76,30 @@ public class CustomerOrder {
         return order;
     }
 
+    /** Claims the order so only one request can discount its stock. */
+    public void startConfirmation(Instant now) {
+        move(OrderStatus.PENDING, OrderStatus.CONFIRMING, now);
+    }
+
     public void confirm(Instant now) {
-        leavePending(OrderStatus.CONFIRMED, now);
+        move(OrderStatus.CONFIRMING, OrderStatus.CONFIRMED, now);
     }
 
     public void reject(Instant now) {
-        leavePending(OrderStatus.REJECTED, now);
+        move(OrderStatus.CONFIRMING, OrderStatus.REJECTED, now);
+    }
+
+    /** Returns a claimed order to PENDING when no stock was discounted. */
+    public void release(Instant now) {
+        move(OrderStatus.CONFIRMING, OrderStatus.PENDING, now);
     }
 
     public void cancel(Instant now) {
-        leavePending(OrderStatus.CANCELLED, now);
+        move(OrderStatus.PENDING, OrderStatus.CANCELLED, now);
     }
 
-    private void leavePending(OrderStatus next, Instant now) {
-        if (status != OrderStatus.PENDING) {
+    private void move(OrderStatus expected, OrderStatus next, Instant now) {
+        if (status != expected) {
             throw new IllegalStateException("El pedido en estado %s no puede pasar a %s".formatted(status, next));
         }
         status = next;
