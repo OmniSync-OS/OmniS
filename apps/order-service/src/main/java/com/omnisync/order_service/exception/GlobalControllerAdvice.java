@@ -37,6 +37,16 @@ public class GlobalControllerAdvice {
                 "El pedido ya no admite esta operación", "order-state");
     }
 
+    @ExceptionHandler(StockOperationException.class)
+    public ProblemDetail handleStock(StockOperationException ex) {
+        HttpStatus status = switch (ex.getReason()) {
+            case REJECTED -> HttpStatus.CONFLICT;
+            case DENIED -> HttpStatus.FORBIDDEN;
+            case UNREACHABLE, UNKNOWN -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+        return problem(status, "No se pudo descontar el stock", ex.getMessage(), "stock");
+    }
+
     @ExceptionHandler(TenantSuspendedException.class)
     public ProblemDetail handleTenantSuspended(TenantSuspendedException ex) {
         return problem(HttpStatus.FORBIDDEN, "Tenant suspendido", ex.getMessage(), "tenant-suspended");

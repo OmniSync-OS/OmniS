@@ -28,6 +28,8 @@ spring:
           audiences: ${ORDER_JWT_AUDIENCE:omnisync-order}
 
 omnisync:
+  inventory-service:
+    base-url: http://localhost:8086
   identity-service:
     base-url: http://localhost:8083
     internal-api-key: dev-only-internal-key-changeit
