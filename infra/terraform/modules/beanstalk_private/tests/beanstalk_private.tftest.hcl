@@ -129,6 +129,22 @@ run "inventory_receives_its_own_secret_arn" {
   }
 }
 
+run "order_receives_its_own_secret_arn" {
+  command = plan
+
+  variables {
+    service_name = "order-service"
+  }
+
+  assert {
+    condition = anytrue([
+      for setting in aws_elastic_beanstalk_environment.service.setting :
+      setting.name == "ORDER_SECRET_ARN" && setting.value == var.secret_arn
+    ])
+    error_message = "Order must receive ORDER_SECRET_ARN."
+  }
+}
+
 run "listener_denies_unconfigured_sources" {
   command = plan
 

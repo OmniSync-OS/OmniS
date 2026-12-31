@@ -15,7 +15,7 @@ test('creates a digest-pinned Dockerrun file with the service port', t => {
     const directory = mkdtempSync(join(tmpdir(), 'omnisync-dockerrun-'));
     t.after(() => rmSync(directory, { recursive: true, force: true }));
 
-    for (const [service, port] of [['identity-service', 8083], ['catalog-service', 8084], ['config-service', 8085], ['inventory-service', 8086]]) {
+    for (const [service, port] of [['identity-service', 8083], ['catalog-service', 8084], ['config-service', 8085], ['inventory-service', 8086], ['order-service', 8087]]) {
         const destination = join(directory, service);
         mkdirSync(destination);
         const result = run(service, image(service), destination);
