@@ -54,6 +54,8 @@ test('backend certificate and nginx configuration serve HTTPS through the local 
     docker('cp', backend, `${nginx}:/etc/nginx/conf.d/default.conf`);
     docker('start', nginx);
     docker('exec', nginx, 'nginx', '-t');
-    const response = docker('exec', nginx, 'curl', '--insecure', '--fail', '--silent', 'https://127.0.0.1/actuator/health');
+    // nginx may still be starting when the container has just been started.
+    const response = docker('exec', nginx, 'curl', '--insecure', '--fail', '--silent',
+        '--retry', '10', '--retry-delay', '1', '--retry-connrefused', 'https://127.0.0.1/actuator/health');
     assert.equal(JSON.parse(response).status, 'UP');
 });
