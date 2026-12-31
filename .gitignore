@@ -66,3 +66,6 @@ Thumbs.db
 
 # --- Logs ---
 *.log
+
+# IDE build output
+apps/*/bin/

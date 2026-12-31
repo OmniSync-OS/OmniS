@@ -27,6 +27,19 @@ services:
     volumes:
       - identity_data:/var/lib/postgresql/data
 
+  # Order (puerto 8087)
+  order-db:
+    image: postgres:16-alpine
+    container_name: order-db
+    ports:
+      - "5436:5432"
+    environment:
+      POSTGRES_USER: order
+      POSTGRES_PASSWORD: order
+      POSTGRES_DB: order_db
+    volumes:
+      - order_data:/var/lib/postgresql/data
+
   # Inventory (puerto 8086)
   inventory-db:
     image: mariadb:11
@@ -90,5 +103,6 @@ services:
 volumes:
   mongo_data:
   identity_data:
+  order_data:
   inventory_data:
   keycloak_data:
