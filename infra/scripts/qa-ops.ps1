@@ -10,7 +10,7 @@ param(
     [Parameter(Mandatory)]
     [ValidateSet('InitSecrets', 'BootstrapInventoryDb', 'PublishBundle', 'SetEndpoints', 'BootstrapKeycloak', 'Smoke')]
     [string]$Action,
-    [ValidateSet('identity-service', 'catalog-service', 'config-service', 'inventory-service')][string]$Service,
+    [ValidateSet('identity-service', 'catalog-service', 'config-service', 'inventory-service', 'order-service')][string]$Service,
     [string]$Tag,
     [string]$Bucket,
     [switch]$WithE2EClient,
